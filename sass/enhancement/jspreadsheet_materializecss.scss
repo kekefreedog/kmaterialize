@@ -1,3 +1,5 @@
+@use "sass:meta";
+
 // Optional Material variant. Wrap the spreadsheet host with this class.
 // Unwrapped worksheets retain the vendor's colors, including in dark mode.
 .spreadsheet-material {
@@ -20,7 +22,7 @@
 
 /* jSuites ft. Materialize - reconcile the floating jSuites widgets (dropdown, calendar,
    contextmenu, color picker) used by kSpreadsheet with the Materialize look & feel */
-@import "./jsuites_materializecss.scss";
+@include meta.load-css("./jsuites_materializecss.scss");
 
 /* Variable for repeated values */
 $font-size-default: 13px;

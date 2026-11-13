@@ -276,7 +276,7 @@ async function loadPeer(spec, importer) {
         `  before initializing this component, so window.${spec.globalName} is defined.`);
 }
 
-const _defaults$z = {
+const _defaults$A = {
     thousandsSeparator: ' ',
     radix: '.',
     mapToRadix: [',']
@@ -302,7 +302,7 @@ class NumberInput extends Component {
         this.ready = this._setup();
     }
     static get defaults() {
-        return _defaults$z;
+        return _defaults$A;
     }
     static init(els, options = {}) {
         return super.init(els, options, NumberInput);
@@ -2140,7 +2140,7 @@ class Utils {
     }
 }
 
-const _defaults$y = {
+const _defaults$z = {
     alignment: 'left',
     autoFocus: true,
     constrainWidth: true,
@@ -2199,7 +2199,7 @@ class Dropdown extends Component {
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$y;
+        return _defaults$z;
     }
     /**
      * Initializes instances of Dropdown.
@@ -3312,7 +3312,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('regular-btn'))
     customElements.define('regular-btn', class RegularBtn extends CrazyButton {
     });
 
-const _defaults$x = {
+const _defaults$y = {
     code: "",
     language: "plain",
     title: "",
@@ -3357,7 +3357,7 @@ class CodeCard extends Component {
         this._render();
         this.ready = this.update({});
     }
-    static get defaults() { return _defaults$x; }
+    static get defaults() { return _defaults$y; }
     static init(els, options = {}) {
         return super.init(els, options, CodeCard);
     }
@@ -3495,7 +3495,7 @@ class CodeCard extends Component {
     }
 }
 
-const _defaults$w = {
+const _defaults$x = {
     data: [], // Autocomplete data set
     onAutocomplete: null, // Callback for when autocompleted
     dropdownOptions: {
@@ -3555,7 +3555,7 @@ class Autocomplete extends Component {
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$w;
+        return _defaults$x;
     }
     /**
      * Initializes instances of Autocomplete.
@@ -4299,7 +4299,7 @@ class Popup {
     }
 }
 
-const _defaults$v = {
+const _defaults$w = {
     active: true,
     label: 'Loading…',
     completeLabel: 'Ready'
@@ -4346,7 +4346,7 @@ class Loading extends Component {
             this.stop();
     }
     static get defaults() {
-        return _defaults$v;
+        return _defaults$w;
     }
     static init(els, options = {}) {
         return super.init(els, options, Loading);
@@ -4385,7 +4385,7 @@ class Loading extends Component {
     }
 }
 
-const _defaults$u = {
+const _defaults$v = {
     dismissible: true
 };
 /** A persistent, contextual feedback banner. */
@@ -4399,7 +4399,7 @@ class Alert extends Component {
         this._bindCloseButton();
     }
     static get defaults() {
-        return _defaults$u;
+        return _defaults$v;
     }
     static init(els, options = {}) {
         return super.init(els, options, Alert);
@@ -5449,7 +5449,7 @@ class Gantt extends Component {
     }
 }
 
-const _defaults$t = {
+const _defaults$u = {
     draggable: true
 };
 /** A lightweight, dependency-free board for columns of draggable cards. */
@@ -5532,7 +5532,7 @@ class Kanban extends Component {
             this._bindEvents();
     }
     static get defaults() {
-        return { ..._defaults$t, zoom: 1, minZoom: 0.5, maxZoom: 2 };
+        return { ..._defaults$u, zoom: 1, minZoom: 0.5, maxZoom: 2 };
     }
     /** Set the board scale, clamped to the configured limits. */
     setZoom(value) {
@@ -5663,7 +5663,7 @@ class Kanban extends Component {
     }
 }
 
-const _defaults$s = {
+const _defaults$t = {
     direction: 'top',
     hoverEnabled: true,
     toolbarEnabled: false
@@ -5710,7 +5710,7 @@ class FloatingActionButton extends Component {
         this.#setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$s;
+        return _defaults$t;
     }
     /**
      * Initializes instances of FloatingActionButton.
@@ -5881,7 +5881,7 @@ class FloatingActionButton extends Component {
     }
 }
 
-const _defaults$r = {
+const _defaults$s = {
     onOpen: null,
     onClose: null,
     inDuration: 225,
@@ -5917,7 +5917,7 @@ class Cards extends Component {
         }
     }
     static get defaults() {
-        return _defaults$r;
+        return _defaults$s;
     }
     /**
      * Initializes instances of Cards.
@@ -6028,7 +6028,7 @@ class Cards extends Component {
     }
 }
 
-const _defaults$q = {
+const _defaults$r = {
     duration: 200, // ms
     dist: -100, // zoom scale TODO: make this more intuitive as an option
     shift: 0, // spacing for center image
@@ -6130,7 +6130,7 @@ class Carousel extends Component {
         this._scroll(this.offset);
     }
     static get defaults() {
-        return _defaults$q;
+        return _defaults$r;
     }
     /**
      * Initializes instances of Carousel.
@@ -6602,7 +6602,7 @@ class Carousel extends Component {
 }
 
 var _a;
-const _defaults$p = {
+const _defaults$q = {
     data: [],
     placeholder: '',
     secondaryPlaceholder: '',
@@ -6656,7 +6656,7 @@ class Chips extends Component {
         }
     }
     static get defaults() {
-        return _defaults$p;
+        return _defaults$q;
     }
     /**
      * Initializes instances of Chips.
@@ -6939,7 +6939,7 @@ class Chips extends Component {
 }
 _a = Chips;
 
-const _defaults$o = {
+const _defaults$p = {
     accordion: true,
     onOpenStart: null,
     onOpenEnd: null,
@@ -6975,7 +6975,7 @@ class Collapsible extends Component {
         }
     }
     static get defaults() {
-        return _defaults$o;
+        return _defaults$p;
     }
     /**
      * Initializes instances of Collapsible.
@@ -7094,7 +7094,7 @@ class Collapsible extends Component {
     };
 }
 
-const _defaults$n = {
+const _defaults$o = {
     classes: '',
     dropdownOptions: {}
 };
@@ -7134,7 +7134,7 @@ class FormSelect extends Component {
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$n;
+        return _defaults$o;
     }
     /**
      * Initializes instances of FormSelect.
@@ -7477,7 +7477,7 @@ class FormSelect extends Component {
     }
 }
 
-const _defaults$m = {
+const _defaults$n = {
     margin: 5,
     transition: 10,
     duration: 250,
@@ -7494,7 +7494,7 @@ class DockedDisplayPlugin {
     constructor(el, container, options) {
         this.el = el;
         this.options = {
-            ..._defaults$m,
+            ..._defaults$n,
             ...options
         };
         this.container = document.createElement('div');
@@ -7556,7 +7556,7 @@ class DockedDisplayPlugin {
     };
 }
 
-const _defaults$l = {
+const _defaults$m = {
     classList: ['modal'],
     title: null,
     onOpen: null,
@@ -7571,7 +7571,7 @@ class ModalDisplayPlugin {
     constructor(el, container, options) {
         this.el = el;
         this.options = {
-            ..._defaults$l,
+            ..._defaults$m,
             ...options,
         };
         this.container = document.createElement('dialog');
@@ -7629,7 +7629,7 @@ class ModalDisplayPlugin {
     };
 }
 
-const _defaults$k = {
+const _defaults$l = {
     // the default output format for the input field value
     format: 'mmm dd, yyyy',
     // Used to create date object from current input string
@@ -7779,7 +7779,7 @@ class Datepicker extends Component {
         this._pickerSetup();
     }
     static get defaults() {
-        return _defaults$k;
+        return _defaults$l;
     }
     /**
      * Initializes instances of Datepicker.
@@ -9109,7 +9109,7 @@ class Forms {
     }
 }
 
-const _defaults$j = {
+const _defaults$k = {
     inDuration: 275,
     outDuration: 200,
     onOpenStart: null,
@@ -9161,7 +9161,7 @@ class Materialbox extends Component {
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$j;
+        return _defaults$k;
     }
     /**
      * Initializes instances of MaterialBox.
@@ -9485,7 +9485,7 @@ class Materialbox extends Component {
     };
 }
 
-const _defaults$i = {
+const _defaults$j = {
     opacity: 0.5,
     inDuration: 250,
     outDuration: 250,
@@ -9510,7 +9510,7 @@ class Modal extends Component {
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$i;
+        return _defaults$j;
     }
     static init(els, options = {}) {
         return super.init(els, options, Modal);
@@ -9553,7 +9553,7 @@ class Modal extends Component {
     static { }
 }
 
-const _defaults$h = {
+const _defaults$i = {
     edge: 'left',
     draggable: true,
     dragTargetWidth: '10px',
@@ -9609,7 +9609,7 @@ class Sidenav extends Component {
         Sidenav._sidenavs.push(this);
     }
     static get defaults() {
-        return _defaults$h;
+        return _defaults$i;
     }
     /**
      * Initializes instances of Sidenav.
@@ -10006,7 +10006,7 @@ class Sidenav extends Component {
     }
 }
 
-const _defaults$g = {
+const _defaults$h = {
     indicators: true,
     height: 400,
     duration: 500,
@@ -10098,7 +10098,7 @@ class Slider extends Component {
         this.start();
     }
     static get defaults() {
-        return _defaults$g;
+        return _defaults$h;
     }
     /**
      * Initializes instances of Slider.
@@ -10345,7 +10345,7 @@ class Slider extends Component {
     };
 }
 
-const _defaults$f = {
+const _defaults$g = {
     duration: 300,
     onShow: null,
     swipeable: false,
@@ -10385,7 +10385,7 @@ class Tabs extends Component {
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$f;
+        return _defaults$g;
     }
     /**
      * Initializes instances of Tabs.
@@ -10645,7 +10645,7 @@ class Tabs extends Component {
     }
 }
 
-const _defaults$e = {
+const _defaults$f = {
     dialRadius: 135,
     outerRadius: 105,
     innerRadius: 70,
@@ -10732,7 +10732,7 @@ class Timepicker extends Component {
         this._pickerSetup();
     }
     static get defaults() {
-        return _defaults$e;
+        return _defaults$f;
     }
     /**
      * Initializes instances of Timepicker.
@@ -11338,7 +11338,7 @@ class Timepicker extends Component {
     }
 }
 
-const _defaults$d = {
+const _defaults$e = {
     text: '',
     displayLength: 4000,
     inDuration: 300,
@@ -11391,7 +11391,7 @@ class Toast {
         this._setTimer();
     }
     static get defaults() {
-        return _defaults$d;
+        return _defaults$e;
     }
     static getInstance(el) {
         return el['M_Toast'];
@@ -11583,7 +11583,7 @@ class Toast {
     }
 }
 
-const _defaults$c = {
+const _defaults$d = {
     exitDelay: 200,
     enterDelay: 0,
     text: '',
@@ -11627,7 +11627,7 @@ class Tooltip extends Component {
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$c;
+        return _defaults$d;
     }
     /**
      * Initializes instances of Tooltip.
@@ -11913,7 +11913,7 @@ function clearRangeReadout(field) {
     rangeReadouts.get(field)?.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
     rangeReadouts.delete(field);
 }
-const _defaults$b = { showValue: true, showTicks: false };
+const _defaults$c = { showValue: true, showTicks: false };
 /** Material-styled native range input. */
 class Range extends Component {
     value;
@@ -11933,49 +11933,103 @@ class Range extends Component {
     _originalPriority;
     _originalValueText;
     constructor(el, options) {
+        // Initialize the component and dispose an earlier instance
         super(el, options, Range);
+        // Store the public range instance
         this.el['M_Range'] = this;
+        // Merge application options with defaults
         this.options = { ...Range.defaults, ...options };
+        // Preserve the authored track progress
         this._originalProgress = el.style.getPropertyValue('--range-progress');
+        // Preserve the authored progress priority
         this._originalPriority = el.style.getPropertyPriority('--range-progress');
+        // Preserve the authored accessible value
         this._originalValueText = el.getAttribute('aria-valuetext');
-        if (!el.closest('.range-interval') && (this.options.showInput || el.hasAttribute('data-range-inputs')))
+        // Add an optional editable numeric field for a single slider
+        if (!el.closest('.range-interval') && (this.options.showInput || el.hasAttribute('data-range-inputs'))) {
+            // Build the numeric control wrapper
             this._createNumberField();
+        }
+        // Create the decorative value label
         this.thumb = document.createElement('span');
+        // Apply value indicator styling
         this.thumb.className = 'thumb';
+        // Keep the native input as the accessible value source
         this.thumb.setAttribute('aria-hidden', 'true');
+        // Create the plain-text value container
         this.value = document.createElement('span');
+        // Apply value text styling
         this.value.className = 'value';
+        // Place the text inside the indicator
         this.thumb.append(this.value);
+        // Create the local tick container
         this._ticks = document.createElement('span');
+        // Apply tick styling
         this._ticks.className = 'range-ticks';
+        // Keep decorative ticks out of accessibility navigation
         this._ticks.setAttribute('aria-hidden', 'true');
+        // Retain labels and ticks beside the native input
         el.after(this.thumb, this._ticks);
+        // Update feedback while editing
         el.addEventListener('input', this._handleInput);
+        // Update committed values
         el.addEventListener('change', this._handleInput);
+        // Show feedback during pointer interaction
         el.addEventListener('pointerdown', this._handleDown);
+        // Show keyboard feedback on focus
         el.addEventListener('focus', this._handleFocus);
+        // Dismiss feedback when focus leaves
         el.addEventListener('blur', this._handleBlur);
+        // Finish drags even outside the native input
         document.addEventListener('pointerup', this._handleUp);
+        // Handle interrupted pointer interactions
         document.addEventListener('pointercancel', this._handleUp);
+        // Release interaction when the window loses focus
         window.addEventListener('blur', this._handleBlur);
+        // Refresh geometry when the viewport changes
         window.addEventListener('resize', this.update);
+        // Follow scrolling ancestors of active toolbar labels
+        window.addEventListener('scroll', this._handleScroll, true);
+        // Remember the owning native form
         this._form = el.form;
+        // Follow native form resets
         this._form?.addEventListener('reset', this._handleReset);
-        this._attributes = new MutationObserver(() => { this._buildTicks(); this.update(); });
+        // Rebuild ticks and feedback when native attributes change
+        this._attributes = new MutationObserver(() => {
+            // Rebuild ticks for the new bounds or step
+            this._buildTicks();
+            // Refresh the value label and progress
+            this.update();
+        });
+        // Observe range bounds and presentation attributes
         this._attributes.observe(el, {
             attributes: true, attributeFilter: ['min', 'max', 'step', 'value', 'disabled', 'dir', 'data-ticks', 'data-value-label']
         });
+        // Follow control and container size changes when supported
         if (typeof ResizeObserver !== 'undefined') {
+            // Create a geometry observer
             this._resize = new ResizeObserver(this.update);
+            // Watch the native input size
             this._resize.observe(el);
-            if (el.parentElement)
+            // Observe the containing field when mounted
+            if (el.parentElement) {
+                // Follow container resizing
                 this._resize.observe(el.parentElement);
+            }
+            // Find the scrolling toolbar that can reposition a fixed-width slider
+            const toolbar = el.closest('.toolbar:not(.fixed-action-btn)');
+            // Follow toolbar layout changes even when the native slider size stays fixed
+            if (toolbar) {
+                // Keep floating feedback aligned during responsive toolbar resizing
+                this._resize.observe(toolbar);
+            }
         }
+        // Build the initial tick marks
         this._buildTicks();
+        // Synchronize the initial value and geometry
         this.update();
     }
-    static get defaults() { return { ..._defaults$b }; }
+    static get defaults() { return { ..._defaults$c }; }
     static init(els, options = {}) {
         return super.init(els, options, Range);
     }
@@ -12003,56 +12057,122 @@ class Range extends Component {
     }
     /** Refresh after assigning input.value programmatically or changing layout/direction. */
     update = () => {
-        if (this._disposed)
-            return;
-        const { min, max } = this._bounds();
-        const ratio = max > min ? Math.min(1, Math.max(0, (this.el.valueAsNumber - min) / (max - min))) : 0;
-        const rect = this.el.getBoundingClientRect();
-        const styles = getComputedStyle(this.el);
-        const handle = parseFloat(styles.getPropertyValue('--range-handle-size')) || 20;
-        const travel = Math.max(0, rect.width - handle);
-        const rtl = styles.direction === 'rtl';
-        const distance = handle / 2 + ratio * travel;
-        this.el.style.setProperty('--range-progress', `${distance}px`);
-        this.value.textContent = this.options.formatValue ? this.options.formatValue(this.el.valueAsNumber) : this.el.value;
-        if (this.options.formatValue)
-            this.el.setAttribute('aria-valuetext', this.value.textContent);
-        const parent = this.thumb.offsetParent;
-        const origin = parent?.getBoundingClientRect();
-        const left = rect.left - (origin?.left || 0) + (parent?.scrollLeft || 0) - (parent?.clientLeft || 0);
-        const top = rect.top - (origin?.top || 0) + (parent?.scrollTop || 0) - (parent?.clientTop || 0);
-        // Keep formatted labels within the control at either endpoint.
-        this.thumb.style.maxWidth = `${rect.width}px`;
-        const labelWidth = this.thumb.offsetWidth;
-        const center = left + (rtl ? rect.width - distance : distance);
-        const labelCenter = Math.max(left + labelWidth / 2, Math.min(left + rect.width - labelWidth / 2, center));
-        this.thumb.style.left = `${labelCenter}px`;
-        this.thumb.style.setProperty('--range-label-arrow', `${center - labelCenter + labelWidth / 2}px`);
-        this.thumb.style.top = `${top + rect.height / 2 - handle / 2 - 12}px`;
-        this._ticks.style.left = `${left}px`;
-        this._ticks.style.top = `${top + rect.height / 2 - 2}px`;
-        this._ticks.style.width = `${rect.width}px`;
-        this._ticks.classList.toggle('is-disabled', this.el.disabled);
-        Array.from(this._ticks.children).forEach((tick, index) => {
-            const tickRatio = (this._tickValues[index] - min) / (max - min);
-            const position = handle / 2 + tickRatio * travel;
-            tick.style.left = `${rtl ? rect.width - position : position}px`;
-            tick.style.visibility = Math.abs(position - distance) < handle / 2 ? 'hidden' : '';
-            tick.classList.toggle('is-active', this._tickValues[index] <= this.el.valueAsNumber);
-        });
-        if (this.el.disabled || !this._showValue())
-            this.thumb.classList.remove('active');
-        if (this.el.disabled) {
-            this._pointerDown = false;
-            this.el.classList.remove('active');
-        }
-        if (this._numberField) {
-            this._numberField.min = String(min);
-            this._numberField.max = String(max);
-            this._numberField.step = this.el.step || '1';
-            this._numberField.disabled = this.el.matches(':disabled');
-            if (!this._editingNumber)
-                updateRangeReadout(this._numberField, formatRangeNumber(this.el));
+        // Ignore delayed work after disposal
+        if (!this._disposed) {
+            // Read the native numeric bounds
+            const { min, max } = this._bounds();
+            // Normalize the current value into the available interval
+            const ratio = max > min ? Math.min(1, Math.max(0, (this.el.valueAsNumber - min) / (max - min))) : 0;
+            // Read the current input position in the viewport
+            const rect = this.el.getBoundingClientRect();
+            // Read the current theme and text direction
+            const styles = getComputedStyle(this.el);
+            // Read the native thumb size from the theme
+            const handle = parseFloat(styles.getPropertyValue('--range-handle-size')) || 20;
+            // Reserve half a native thumb at each endpoint
+            const travel = Math.max(0, rect.width - handle);
+            // Read right-to-left positioning
+            const rtl = styles.direction === 'rtl';
+            // Locate the native thumb along the track
+            const distance = handle / 2 + ratio * travel;
+            // Update the filled track
+            this.el.style.setProperty('--range-progress', `${distance}px`);
+            // Format the visible value as plain text
+            this.value.textContent = this.options.formatValue ? this.options.formatValue(this.el.valueAsNumber) : this.el.value;
+            // Keep accessible formatting synchronized
+            if (this.options.formatValue) {
+                // Expose the same formatted value to assistive technology
+                this.el.setAttribute('aria-valuetext', this.value.textContent);
+            }
+            // Keep tick coordinates relative to their local container, even for floating labels
+            const parent = this._ticks.offsetParent;
+            // Read the track container's viewport origin
+            const origin = parent?.getBoundingClientRect();
+            // Convert the input's horizontal position to local track coordinates
+            const left = rect.left - (origin?.left || 0) + (parent?.scrollLeft || 0) - (parent?.clientLeft || 0);
+            // Convert the input's vertical position to local track coordinates
+            const top = rect.top - (origin?.top || 0) + (parent?.scrollTop || 0) - (parent?.clientTop || 0);
+            // Identify labels positioned in the browser's top layer
+            const floating = this.thumb.hasAttribute('popover');
+            // Use viewport coordinates only for the floating label
+            const labelLeft = floating ? rect.left : left;
+            // Use the matching vertical coordinate space
+            const labelTop = floating ? rect.top : top;
+            // Keep formatted labels within the control at either endpoint
+            this.thumb.style.maxWidth = `${rect.width}px`;
+            // Measure the visible value label
+            const labelWidth = this.thumb.offsetWidth;
+            // Locate the physical native thumb center
+            const center = labelLeft + (rtl ? rect.width - distance : distance);
+            // Keep the value text inside the input's horizontal extent
+            const labelCenter = Math.max(labelLeft + labelWidth / 2, Math.min(labelLeft + rect.width - labelWidth / 2, center));
+            // Align the value label with the native thumb
+            this.thumb.style.left = `${labelCenter}px`;
+            // Keep the label arrow pointing at the thumb near either endpoint
+            this.thumb.style.setProperty('--range-label-arrow', `${center - labelCenter + labelWidth / 2}px`);
+            // Place the label above the native thumb
+            this.thumb.style.top = `${labelTop + rect.height / 2 - handle / 2 - 12}px`;
+            // Anchor the local ticks beside the input
+            this._ticks.style.left = `${left}px`;
+            // Center the ticks vertically on the native track
+            this._ticks.style.top = `${top + rect.height / 2 - 2}px`;
+            // Match the tick container to the input width
+            this._ticks.style.width = `${rect.width}px`;
+            // Reflect disabled tick styling
+            this._ticks.classList.toggle('is-disabled', this.el.disabled);
+            // Update each tick's position and active state
+            Array.from(this._ticks.children).forEach((tick, index) => {
+                // Normalize this tick's value
+                const tickRatio = (this._tickValues[index] - min) / (max - min);
+                // Locate this tick along the native track
+                const position = handle / 2 + tickRatio * travel;
+                // Respect the input's text direction
+                tick.style.left = `${rtl ? rect.width - position : position}px`;
+                // Hide tick marks under the native thumb
+                tick.style.visibility = Math.abs(position - distance) < handle / 2 ? 'hidden' : '';
+                // Highlight ticks within the filled portion
+                tick.classList.toggle('is-active', this._tickValues[index] <= this.el.valueAsNumber);
+            });
+            // Hide indicators disabled by state or configuration
+            if (this.el.disabled || !this._showValue()) {
+                // Release the top layer as well as visible styling
+                this._hideIndicator();
+            }
+            // Stop dragging a disabled native input
+            if (this.el.disabled) {
+                // Clear pointer tracking
+                this._pointerDown = false;
+                // Remove active native-thumb styling
+                this.el.classList.remove('active');
+            }
+            // Hide a floating label when its thumb scrolls outside the toolbar
+            if (floating && this.thumb.classList.contains('active')) {
+                // Read the toolbar's visible clipping boundary
+                const toolbar = this.el.closest('.toolbar:not(.fixed-action-btn)')?.getBoundingClientRect();
+                // Locate the native track's vertical center
+                const centerY = rect.top + rect.height / 2;
+                // Avoid leaving an orphaned label over unrelated toolbar controls
+                if (toolbar && (center < toolbar.left || center > toolbar.right || centerY < toolbar.top || centerY > toolbar.bottom)) {
+                    // Dismiss feedback for a fully scrolled-out thumb
+                    this._hideIndicator();
+                }
+            }
+            // Synchronize the optional numeric field
+            if (this._numberField) {
+                // Copy the lower bound
+                this._numberField.min = String(min);
+                // Copy the upper bound
+                this._numberField.max = String(max);
+                // Copy native stepping behavior
+                this._numberField.step = this.el.step || '1';
+                // Preserve inherited disabled state
+                this._numberField.disabled = this.el.matches(':disabled');
+                // Keep in-progress numeric edits intact
+                if (!this._editingNumber) {
+                    // Synchronize the committed numeric readout
+                    updateRangeReadout(this._numberField, formatRangeNumber(this.el));
+                }
+            }
         }
     };
     _createNumberField() {
@@ -12094,9 +12214,49 @@ class Range extends Component {
         return !this.el.closest('.range-control') && this.options.showValue && this.el.dataset.valueLabel !== 'false';
     }
     _activate() {
-        if (!this.el.disabled && this._showValue())
+        // Display feedback only for enabled fields that allow value labels
+        if (!this.el.disabled && this._showValue() && this.thumb.isConnected) {
+            // Remember whether opening the label changes its coordinate space
+            let opened = false;
+            // Escape toolbar overflow without moving the label out of its theme scope
+            if ((this.thumb.hasAttribute('popover') || this.el.closest('.toolbar:not(.fixed-action-btn)')) && typeof this.thumb.showPopover === 'function') {
+                // Keep the decorative label independent of menus and dialog dismissal
+                this.thumb.setAttribute('popover', 'manual');
+                // Open a previously closed top-layer label
+                if (!this.thumb.matches(':popover-open')) {
+                    // Promote the existing label without changing native input focus
+                    this.thumb.showPopover();
+                    // Re-measure after the label becomes visible
+                    opened = true;
+                }
+            }
+            // Show the value indicator
             this.thumb.classList.add('active');
+            // Recompute geometry after promotion to the top layer
+            if (opened) {
+                // Anchor the floating label to the current native thumb
+                this.update();
+            }
+        }
     }
+    /** Close visible feedback and release any top-layer entry. */
+    _hideIndicator() {
+        // Remove the value indicator's visible state
+        this.thumb.classList.remove('active');
+        // Close only an active native popover
+        if (this.thumb.hasAttribute('popover') && this.thumb.matches(':popover-open')) {
+            // Release the browser's top-layer entry
+            this.thumb.hidePopover();
+        }
+    }
+    /** Follow page scrolling and horizontal toolbar scrolling while open. */
+    _handleScroll = () => {
+        // Avoid re-measuring inactive and ordinary inline labels
+        if (this.thumb.hasAttribute('popover') && this.thumb.classList.contains('active')) {
+            // Keep the value label aligned with its native slider
+            this.update();
+        }
+    };
     _handleInput = () => { this.update(); if (document.activeElement === this.el || this._pointerDown)
         this._activate(); };
     _handleDown = () => {
@@ -12108,55 +12268,108 @@ class Range extends Component {
         this._activate();
     };
     _handleUp = () => {
+        // Stop pointer tracking
         this._pointerDown = false;
+        // Remove pointer-active thumb styling
         this.el.classList.remove('active');
-        if (!this.el.matches(':focus-visible'))
-            this.thumb.classList.remove('active');
+        // Retain feedback only for keyboard-visible focus
+        if (!this.el.matches(':focus-visible')) {
+            // Release pointer-only feedback
+            this._hideIndicator();
+        }
     };
     _handleFocus = () => { this.update(); if (this.el.matches(':focus-visible'))
         this._activate(); };
-    _handleBlur = () => { this._pointerDown = false; this.el.classList.remove('active'); this.thumb.classList.remove('active'); };
+    _handleBlur = () => {
+        // Stop pointer tracking when focus or the window is lost
+        this._pointerDown = false;
+        // Remove active native-thumb styling
+        this.el.classList.remove('active');
+        // Close both inline and top-layer value indicators
+        this._hideIndicator();
+    };
     _handleReset = () => {
         clearTimeout(this._resetTimer);
         this._resetTimer = setTimeout(this.update, 0);
     };
     destroy() {
+        // Stop delayed updates after disposal
         this._disposed = true;
+        // Cancel a pending native reset update
         clearTimeout(this._resetTimer);
+        // Release live input feedback
         this.el.removeEventListener('input', this._handleInput);
+        // Release committed-value feedback
         this.el.removeEventListener('change', this._handleInput);
+        // Release pointer activation
         this.el.removeEventListener('pointerdown', this._handleDown);
+        // Release keyboard activation
         this.el.removeEventListener('focus', this._handleFocus);
+        // Release focus dismissal
         this.el.removeEventListener('blur', this._handleBlur);
+        // Release global pointer completion
         document.removeEventListener('pointerup', this._handleUp);
+        // Release pointer cancellation
         document.removeEventListener('pointercancel', this._handleUp);
+        // Release window focus handling
         window.removeEventListener('blur', this._handleBlur);
+        // Release viewport geometry updates
         window.removeEventListener('resize', this.update);
+        // Release captured ancestor scroll events
+        window.removeEventListener('scroll', this._handleScroll, true);
+        // Release native form reset handling
         this._form?.removeEventListener('reset', this._handleReset);
+        // Disconnect geometry observation
         this._resize?.disconnect();
+        // Disconnect native attribute observation
         this._attributes.disconnect();
+        // Release any active top-layer value indicator
+        this._hideIndicator();
+        // Remove the generated value label
         this.thumb.remove();
+        // Remove generated tick marks
         this._ticks.remove();
+        // Restore the native input from optional number controls
         if (this._control) {
+            // Release numeric readout state
             clearRangeReadout(this._numberField);
+            // Release numeric live editing
             this._numberField.removeEventListener('input', this._handleNumber);
+            // Release numeric commit handling
             this._numberField.removeEventListener('change', this._handleNumber);
+            // Release numeric blur handling
             this._numberField.removeEventListener('blur', this._handleNumberBlur);
+            // Restore the original native input position
             this._control.replaceWith(this.el);
+            // Release the generated control reference
             this._control = undefined;
+            // Release the generated numeric field reference
             this._numberField = undefined;
         }
+        // Remove interaction styling
         this.el.classList.remove('active');
-        if (this._originalProgress)
+        // Restore the authored track progress
+        if (this._originalProgress) {
+            // Restore the original value and priority
             this.el.style.setProperty('--range-progress', this._originalProgress, this._originalPriority);
-        else
-            this.el.style.removeProperty('--range-progress');
-        if (this.options.formatValue) {
-            if (this._originalValueText === null)
-                this.el.removeAttribute('aria-valuetext');
-            else
-                this.el.setAttribute('aria-valuetext', this._originalValueText);
         }
+        else {
+            // Remove generated track progress
+            this.el.style.removeProperty('--range-progress');
+        }
+        // Restore an authored accessible value after custom formatting
+        if (this.options.formatValue) {
+            // Restore a present or originally absent accessible value
+            if (this._originalValueText === null) {
+                // Remove generated accessible formatting
+                this.el.removeAttribute('aria-valuetext');
+            }
+            else {
+                // Restore the authored accessible value
+                this.el.setAttribute('aria-valuetext', this._originalValueText);
+            }
+        }
+        // Release the public range instance
         this.el['M_Range'] = undefined;
     }
     /** Initialize uninitialized ranges currently in the document. */
@@ -12384,29 +12597,721 @@ class RangeInterval extends Component {
     }
 }
 
+/**
+ * Search Input
+ *
+ * Reusable Studio Resource search field with application-owned matching.
+ * @package kmaterialize
+ */
+/** Dependencies */
+/** Default presentation and matching behavior. */
+const _defaults$b = {
+    icon: "search",
+    iconRight: null,
+    clearable: true,
+    clearIcon: "close",
+    clearLabel: "Clear search",
+    fullWidth: false,
+    expandable: false,
+    expandLabel: "Open search",
+    showMatches: true,
+    matchSingular: "match",
+    matchPlural: "matches",
+    formatMatches: null,
+    getMatches: null,
+    onError: null,
+};
+/** Enhance a native input without taking ownership of application filtering. */
+class SearchInput extends Component {
+    /** Completion of the most recently requested search. */
+    ready;
+    /** Generated control wrapper. */
+    wrapper;
+    /** Optional accessible expansion button. */
+    _toggle = null;
+    /** Legacy toolbar container retained across initialization. */
+    _legacyWrapper;
+    /** Original classes on an adopted toolbar container. */
+    _legacyWrapperClass;
+    /** Authored legacy toggle reused by the shared search implementation. */
+    _legacyToggle;
+    /** Original toggle attributes and child nodes restored on disposal. */
+    _toggleAttributes = new Map();
+    /** Original toggle children, including attached application listeners. */
+    _toggleChildren = [];
+    /** Native focus attributes temporarily changed by collapsed mode. */
+    _inputAttributes = new Map();
+    /** Original input identifier when expansion needs to generate one. */
+    _originalInputId;
+    /** Identifier generated for aria-controls, if needed. */
+    _generatedInputId = null;
+    /** Markup created by this instance, excluding any adopted toggle. */
+    _generatedNodes = [];
+    /** Generated clear action. */
+    _clear;
+    /** Accessible result feedback. */
+    _status;
+    /** Listener lifetime. */
+    _listeners = new AbortController();
+    /** Disabled and readonly state observer. */
+    _observer;
+    /** Classes added by this instance. */
+    _addedClasses;
+    /** Current request generation. */
+    _request = 0;
+    /** Last searched native input value. */
+    _query = "";
+    /** Composition state for IME input. */
+    _composing = false;
+    /** Prevent pending work from touching a destroyed control. */
+    _destroyed = false;
+    /** Deferred native form reset synchronization. */
+    _resetTimer;
+    /** Unique status identifiers, including inputs without an ID. */
+    static _nextId = 0;
+    /** Build the control around the supplied input. */
+    constructor(el, options = {}) {
+        // Initialize the component and dispose an earlier instance
+        super(el, options, SearchInput);
+        // Store the public instance
+        this.el.M_SearchInput = this;
+        // Recognize the existing toolbar search presentation
+        this._legacyWrapper = this.el.parentElement?.matches(".toolbar-search") ? this.el.parentElement : null;
+        // Preserve an adopted container's original class attribute
+        this._legacyWrapperClass = this._legacyWrapper?.getAttribute("class") ?? null;
+        // Reuse the original native toggle and its application listeners
+        this._legacyToggle = this._legacyWrapper?.querySelector("button.toolbar-search-toggle") ?? null;
+        // Preserve the legacy icon when no replacement is configured
+        const legacyIcon = this._legacyToggle?.querySelector(".material-icons")?.textContent?.trim();
+        // Apply legacy defaults, then markup, then explicit JavaScript options
+        this.options = {
+            ...SearchInput.defaults,
+            ...(this._legacyWrapper ? { expandable: true, icon: legacyIcon || "search" } : {}),
+            ...this._readDataOptions(),
+            ...options,
+        };
+        // Create the rounded field wrapper
+        this.wrapper = this._legacyWrapper || document.createElement("div");
+        // Apply the reusable layout class
+        this.wrapper.classList.add("search-input");
+        // Enable the shared expandable presentation when requested
+        this.wrapper.classList.toggle("search-input-expandable", this.options.expandable);
+        // Recognize responsive column and offset classes without copying unrelated input classes
+        const gridClass = /^(?:col|(?:s|m|l|xl)(?:[1-9]|1[0-2])|offset-(?:s|m|l|xl)(?:[1-9]|1[0-2]))$/;
+        // Preserve the grid placement when an input itself is a row child
+        const gridClasses = Array.from(this.el.classList).filter(name => gridClass.test(name));
+        // Apply layout classes to the generated outer field
+        this.wrapper.classList.add(...gridClasses);
+        // Detect an existing column container before moving the input
+        const inColumn = Array.from(this.el.parentElement?.classList || []).some(name => gridClass.test(name));
+        // Fill grid columns automatically and allow full width in any other parent
+        this.wrapper.classList.toggle("search-input-full-width", this.options.fullWidth || inColumn || gridClasses.length > 0);
+        // Place the wrapper in the input's original position
+        if (!this._legacyWrapper) {
+            // Insert a generated container beside the original input
+            this.el.before(this.wrapper);
+        }
+        // Retain the original input node and its existing listeners
+        if (!this._legacyWrapper) {
+            // Move only inputs that do not already belong to an adopted container
+            this.wrapper.append(this.el);
+        }
+        // Remember only classes introduced by this component
+        this._addedClasses = ["browser-default", "search-input-field"].filter(name => !this.el.classList.contains(name));
+        // Prevent ordinary floating-label styles from overriding the pill
+        this.el.classList.add(...this._addedClasses);
+        // Create or adopt an accessible expansion control
+        if (this.options.expandable || this._legacyToggle) {
+            // Configure the search action and its restoration state
+            this._setupToggle();
+        }
+        else if (this.options.icon) {
+            // Create the optional decorative leading icon
+            const icon = this._createIcon(this.options.icon);
+            // Place the decorative icon before the field
+            this.wrapper.prepend(icon);
+            // Track generated markup for disposal
+            this._generatedNodes.push(icon);
+        }
+        // Create the clear action
+        this._clear = document.createElement("button");
+        // Keep clearing from submitting an enclosing form
+        this._clear.type = "button";
+        // Apply the clear action style
+        this._clear.className = "search-input-clear";
+        // Name the action for assistive technology
+        this._clear.setAttribute("aria-label", this.options.clearLabel);
+        // Add the decorative clear glyph
+        this._clear.append(this._createIcon(this.options.clearIcon));
+        // Create the live result counter
+        this._status = document.createElement("span");
+        // Apply the result counter style
+        this._status.className = "search-input-status";
+        // Allocate a unique description target
+        this._status.id = `search-input-status-${++SearchInput._nextId}`;
+        // Announce the whole result count without interrupting typing
+        this._status.setAttribute("role", "status");
+        // Use polite announcements
+        this._status.setAttribute("aria-live", "polite");
+        // Announce the count together with its label
+        this._status.setAttribute("aria-atomic", "true");
+        // Preserve any existing help text association
+        this.el.setAttribute("aria-describedby", [this.el.getAttribute("aria-describedby"), this._status.id].filter(Boolean).join(" "));
+        // Append the trailing controls
+        this.wrapper.append(this._clear, this._status);
+        // Track generated trailing controls for disposal
+        this._generatedNodes.push(this._clear, this._status);
+        // Add an optional trailing Material icon
+        if (this.options.iconRight) {
+            // Create the optional trailing glyph
+            const icon = this._createIcon(this.options.iconRight);
+            // Keep the right icon after the result count
+            this.wrapper.append(icon);
+            // Track the generated trailing icon
+            this._generatedNodes.push(icon);
+        }
+        // Share one lifetime for component event listeners
+        const listenerOptions = { signal: this._listeners.signal };
+        // Search while the user types
+        this.el.addEventListener("input", this._handleInput, listenerOptions);
+        // Support native search cancellation without repeating the same query
+        this.el.addEventListener("search", this._handleInput, listenerOptions);
+        // Support the Escape shortcut
+        this.wrapper.addEventListener("keydown", this._handleKeydown, listenerOptions);
+        // Suspend matching during IME composition
+        this.el.addEventListener("compositionstart", this._handleCompositionStart, listenerOptions);
+        // Match the completed IME value
+        this.el.addEventListener("compositionend", this._handleCompositionEnd, listenerOptions);
+        // Clear and restore input focus
+        this._clear.addEventListener("click", this._handleClear, listenerOptions);
+        // Expand and focus from a native button activation
+        this._toggle?.addEventListener("click", this._handleExpand, listenerOptions);
+        // Expand when applications focus the original native input
+        this.wrapper.addEventListener("focusin", this._handleFocusIn, listenerOptions);
+        // Collapse empty searches only when focus leaves the entire control
+        this.wrapper.addEventListener("focusout", this._handleFocusOut, listenerOptions);
+        // Follow native form resets after the browser restores default values
+        this.el.form?.addEventListener("reset", this._handleReset, listenerOptions);
+        // Watch disabled and readonly changes
+        this._observer = new MutationObserver(() => this._syncControls());
+        // Observe direct state attributes
+        this._observer.observe(this.el, { attributes: true, attributeFilter: ["disabled", "readonly"] });
+        // Observe disabled fieldsets containing the input
+        for (let parent = this.el.parentElement; parent; parent = parent.parentElement) {
+            // Follow inherited native disabled state
+            if (parent instanceof HTMLFieldSetElement) {
+                // Synchronize the clear action when its fieldset changes
+                this._observer.observe(parent, { attributes: true, attributeFilter: ["disabled"] });
+            }
+        }
+        // Evaluate a prefilled field and initialize visibility
+        this.ready = this.refresh();
+    }
+    /** Read default options. */
+    static get defaults() {
+        // Prepare result
+        const result = _defaults$b;
+        // Return result
+        return result;
+    }
+    /** Initialize the supplied input or collection. */
+    static init(els, options = {}) {
+        // Prepare result
+        const result = super.init(els, options, SearchInput);
+        // Return result
+        return result;
+    }
+    /** Retrieve an input's current instance. */
+    static getInstance(el) {
+        // Prepare result
+        const result = el.M_SearchInput;
+        // Return result
+        return result;
+    }
+    /** Report whether the native input is currently presented. */
+    get isExpanded() {
+        // Prepare result
+        const result = !this.options.expandable || this.wrapper.classList.contains("is-expanded");
+        // Return result
+        return result;
+    }
+    /** Reveal the field and move keyboard focus into it. */
+    expand() {
+        // Respect native disabled state and component lifetime
+        if (!this._destroyed && !this.el.matches(":disabled")) {
+            // Reveal editable or readonly search text
+            this._setExpanded(true);
+            // Continue the search workflow in the native field
+            this.el.focus();
+        }
+    }
+    /** Collapse an empty expandable field, retaining the accessible toggle. */
+    collapse() {
+        // Keep active queries visible until the application or user clears them
+        if (!this._destroyed && this.options.expandable && !this.el.value) {
+            // Keep focus on a visible control when collapsing from inside the field
+            if (this.wrapper.contains(document.activeElement)) {
+                // Return keyboard focus to the expansion button
+                this._toggle?.focus();
+            }
+            // Present only the search action
+            this._setExpanded(false);
+        }
+    }
+    /** Read the native input value. */
+    getValue() {
+        // Prepare result
+        const result = this.el.value;
+        // Return result
+        return result;
+    }
+    /** Set a value and optionally emit bubbling input/change events. */
+    setValue(value, emit = false) {
+        // Ignore work after disposal
+        if (!this._destroyed) {
+            // Update the native form value
+            this.el.value = value;
+            // Refresh matching and control visibility
+            this.ready = this.refresh();
+            // Notify application listeners when requested
+            if (emit) {
+                // Emit a native editing notification
+                this.el.dispatchEvent(new Event("input", { bubbles: true }));
+                // Emit a committed change notification
+                this.el.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+        }
+    }
+    /** Clear editable fields and preserve the user's keyboard workflow. */
+    clear() {
+        // Respect native disabled and readonly state
+        if (!this._destroyed && !this.el.matches(":disabled") && !this.el.readOnly) {
+            // Restore the unfiltered application state and emit change events
+            this.setValue("", true);
+            // Return focus to the search field
+            this.el.focus();
+        }
+    }
+    /** Recompute results after the query or application data changes. */
+    async refresh() {
+        // Ignore work after disposal
+        if (!this._destroyed) {
+            // Invalidate results from every earlier request
+            const request = ++this._request;
+            // Remember the raw value to deduplicate native search events
+            this._query = this.el.value;
+            // Normalize surrounding whitespace for application matching
+            const query = this._query.trim();
+            // Synchronize the clear action before waiting for results
+            this._syncControls();
+            // Remove stale feedback while a new result is pending
+            this._status.textContent = "";
+            // Keep application failures out of unhandled event promises
+            try {
+                // Request the application's count, including an empty query to reset filtering
+                const count = await this.options.getMatches?.(query, this);
+                // Apply only the latest result for the currently displayed value
+                if (!this._destroyed && request === this._request && this.el.value === this._query && query && this.options.showMatches && count != null) {
+                    // Reject invalid counts instead of displaying misleading feedback
+                    if (!Number.isInteger(count) || count < 0) {
+                        // Report the callback contract violation
+                        throw new RangeError("SearchInput.getMatches must return a non-negative integer or null.");
+                    }
+                    // Render plain text with a custom formatter or singular/plural labels
+                    this._status.textContent = this.options.formatMatches
+                        ? this.options.formatMatches(count, query, this)
+                        : `${count} ${count === 1 ? this.options.matchSingular : this.options.matchPlural}`;
+                }
+            }
+            catch (error) {
+                // Ignore failures from superseded requests
+                if (!this._destroyed && request === this._request) {
+                    // Notify application error handling
+                    this.options.onError?.(error, query, this);
+                }
+            }
+        }
+    }
+    /** Remove generated controls and release listeners and pending work. */
+    destroy() {
+        // Dispose each instance only once
+        if (!this._destroyed) {
+            // Prevent delayed searches from changing the DOM
+            this._destroyed = true;
+            // Invalidate outstanding results
+            this._request++;
+            // Release every registered event listener
+            this._listeners.abort();
+            // Stop observing native state changes
+            this._observer.disconnect();
+            // Cancel a pending form reset update
+            clearTimeout(this._resetTimer);
+            // Preserve descriptions added by the application
+            const descriptions = (this.el.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== this._status.id);
+            // Restore remaining description references
+            if (descriptions.length) {
+                // Retain existing help text
+                this.el.setAttribute("aria-describedby", descriptions.join(" "));
+            }
+            else {
+                // Remove the generated description attribute
+                this.el.removeAttribute("aria-describedby");
+            }
+            // Remove only classes owned by this instance
+            this.el.classList.remove(...this._addedClasses);
+            // Restore native accessibility and keyboard attributes
+            for (const name of this._inputAttributes.keys()) {
+                // Undo collapsed-state overrides
+                this._restoreInputAttribute(name);
+            }
+            // Remove an automatically assigned ID unless the application replaced it
+            if (this._generatedInputId && this.el.id === this._generatedInputId) {
+                // Restore an originally absent or empty identifier
+                if (this._originalInputId === null) {
+                    // Remove the generated attribute
+                    this.el.removeAttribute("id");
+                }
+                else {
+                    // Restore the authored identifier
+                    this.el.setAttribute("id", this._originalInputId);
+                }
+            }
+            // Remove only generated markup from adopted or new containers
+            for (const node of this._generatedNodes) {
+                // Release this instance's generated node
+                node.remove();
+            }
+            // Restore an adopted button's original contents and attributes
+            if (this._legacyToggle) {
+                // Restore the original child nodes without losing their listeners
+                this._legacyToggle.replaceChildren(...this._toggleChildren);
+                // Restore each attribute owned by this component
+                for (const [name, value] of this._toggleAttributes) {
+                    // Restore present or originally absent attributes
+                    if (value === null) {
+                        // Remove a generated toggle attribute
+                        this._legacyToggle.removeAttribute(name);
+                    }
+                    else {
+                        // Restore the authored toggle attribute
+                        this._legacyToggle.setAttribute(name, value);
+                    }
+                }
+            }
+            // Restore the original input position when still inside the wrapper
+            if (!this._legacyWrapper && this.el.parentElement === this.wrapper) {
+                // Move the input before the wrapper if mounted
+                this.wrapper.before(this.el);
+                // Detach an input initialized without a parent
+                if (this.el.parentElement === this.wrapper) {
+                    // Release the detached input from generated markup
+                    this.el.remove();
+                }
+            }
+            // Restore an adopted container or remove the generated one
+            if (this._legacyWrapper) {
+                // Restore the original toolbar presentation classes
+                this.wrapper.setAttribute("class", this._legacyWrapperClass || "");
+            }
+            else {
+                // Remove the generated wrapper
+                this.wrapper.remove();
+            }
+            // Release the public instance reference
+            this.el.M_SearchInput = undefined;
+        }
+    }
+    /** Read declarative presentation options without evaluating callbacks from HTML. */
+    _readDataOptions() {
+        // Prepare result
+        const result = {};
+        // Read nullable leading and trailing icons
+        for (const [option, attribute] of [["icon", "data-search-icon"], ["iconRight", "data-search-icon-right"]]) {
+            // Read the exact authored icon value
+            const value = this.el.getAttribute(attribute);
+            // Preserve defaults when the attribute is absent
+            if (value !== null) {
+                // Treat an empty icon name as a request to omit that icon
+                result[option] = value.trim() || null;
+            }
+        }
+        // Read text options, including deliberately empty labels
+        for (const [option, attribute] of [
+            ["clearIcon", "data-search-clear-icon"],
+            ["clearLabel", "data-search-clear-label"],
+            ["matchSingular", "data-search-match-singular"],
+            ["matchPlural", "data-search-match-plural"],
+            ["expandLabel", "data-search-expand-label"],
+        ]) {
+            // Read the authored label or clear glyph
+            const value = this.el.getAttribute(attribute);
+            // Preserve defaults when the attribute is absent
+            if (value !== null) {
+                // Keep custom text as plain strings
+                result[option] = value;
+            }
+        }
+        // Read opt-in and opt-out presentation switches
+        for (const [option, attribute] of [
+            ["clearable", "data-search-clearable"],
+            ["showMatches", "data-search-show-matches"],
+            ["fullWidth", "data-search-full-width"],
+            ["expandable", "data-search-expandable"],
+        ]) {
+            // Read the authored boolean value
+            const value = this.el.getAttribute(attribute);
+            // Preserve defaults when the attribute is absent
+            if (value !== null) {
+                // Support bare attributes and explicit true or false values
+                result[option] = value.trim().toLowerCase() !== "false";
+            }
+        }
+        // Return result
+        return result;
+    }
+    /** Configure a generated or adopted toggle and preserve authored state. */
+    _setupToggle() {
+        // Use the original native button when upgrading toolbar markup
+        this._toggle = this._legacyToggle || document.createElement("button");
+        // Preserve an adopted button's original DOM and attributes
+        if (this._legacyToggle) {
+            // Keep the actual original child nodes
+            this._toggleChildren = Array.from(this._toggle.childNodes);
+            // Record attributes that the shared search implementation owns
+            for (const name of ["class", "type", "aria-label", "aria-controls", "aria-expanded", "disabled"]) {
+                // Preserve each authored value or absence
+                this._toggleAttributes.set(name, this._toggle.getAttribute(name));
+            }
+        }
+        else {
+            // Insert the generated search action before the input
+            this.wrapper.prepend(this._toggle);
+            // Track the generated toggle for disposal
+            this._generatedNodes.push(this._toggle);
+        }
+        // Keep search activation from submitting an enclosing form
+        this._toggle.type = "button";
+        // Apply the common toggle styling
+        this._toggle.classList.add("search-input-toggle");
+        // Supply a configurable accessible action name
+        this._toggle.setAttribute("aria-label", this.options.expandLabel);
+        // Render the requested icon, keeping an opener when the decorative icon is omitted
+        this._toggle.replaceChildren(this._createIcon(this.options.icon || "search"));
+        // Remember the original identifier before generating an accessible target
+        this._originalInputId = this.el.getAttribute("id");
+        // Generate a target ID only when the native input has none
+        if (!this.el.id) {
+            // Allocate a unique control identifier
+            this._generatedInputId = `search-input-field-${++SearchInput._nextId}`;
+            // Associate the native input with its opener
+            this.el.id = this._generatedInputId;
+        }
+        // Link the opener to the native input
+        this._toggle.setAttribute("aria-controls", this.el.id);
+        // Snapshot focus attributes modified by collapsed mode
+        if (this.options.expandable) {
+            // Record only the attributes changed during expansion
+            for (const name of ["tabindex", "aria-hidden"]) {
+                // Preserve authored keyboard and accessibility behavior
+                this._inputAttributes.set(name, this.el.getAttribute(name));
+            }
+        }
+        // Reflect the always-open state when a legacy input opts out of expansion
+        this._toggle.setAttribute("aria-expanded", String(!this.options.expandable));
+    }
+    /** Restore one native attribute after collapsed mode. */
+    _restoreInputAttribute(name) {
+        // Read the input's authored attribute
+        const value = this._inputAttributes.get(name);
+        // Restore an originally absent or present value
+        if (value == null) {
+            // Remove the temporary attribute
+            this.el.removeAttribute(name);
+        }
+        else {
+            // Restore the authored attribute value
+            this.el.setAttribute(name, value);
+        }
+    }
+    /** Synchronize visual and accessible expansion state. */
+    _setExpanded(expanded) {
+        // Keep always-open controls independent of expansion state
+        if (this.options.expandable) {
+            // Apply the expanded presentation
+            this.wrapper.classList.toggle("is-expanded", expanded);
+            // Expose the same state to assistive technology
+            this._toggle?.setAttribute("aria-expanded", String(expanded));
+            // Keep the collapsed field out of sequential focus and the accessibility tree
+            if (expanded) {
+                // Restore the authored tab order
+                this._restoreInputAttribute("tabindex");
+                // Restore the authored accessibility visibility
+                this._restoreInputAttribute("aria-hidden");
+            }
+            else {
+                // Keep the collapsed opener as the keyboard entry point
+                this.el.tabIndex = -1;
+                // Hide the visually collapsed field from assistive technology
+                this.el.setAttribute("aria-hidden", "true");
+            }
+        }
+    }
+    /** Create a decorative icon using text rather than HTML. */
+    _createIcon(name) {
+        // Prepare result
+        const result = document.createElement("i");
+        // Apply Material icon styling
+        result.className = "material-icons search-input-icon";
+        // Exclude decorative text from the accessible name
+        result.setAttribute("aria-hidden", "true");
+        // Set the requested glyph safely
+        result.textContent = name;
+        // Return result
+        return result;
+    }
+    /** Synchronize the clear button with native input state. */
+    _syncControls() {
+        // Hide the action when disabled by configuration or unnecessary
+        this._clear.hidden = !this.options.clearable || !this.el.value;
+        // Respect direct and inherited disabled state and readonly fields
+        this._clear.disabled = this.el.matches(":disabled") || this.el.readOnly;
+        // Reflect disabled state in the wrapper appearance
+        this.wrapper.classList.toggle("is-disabled", this.el.matches(":disabled"));
+        // Keep an expandable opener disabled with its native input
+        if (this._toggle) {
+            // Respect direct and inherited disabled state
+            this._toggle.disabled = this.el.matches(":disabled");
+        }
+        // Keep active or focused input text visible
+        if (this.el.value || document.activeElement === this.el) {
+            // Reveal prefilled or programmatically updated queries
+            this._setExpanded(true);
+        }
+        else if (!this.wrapper.contains(document.activeElement)) {
+            // Collapse empty searches when focus is elsewhere
+            this._setExpanded(false);
+        }
+    }
+    /** Match completed edits, including native cancellation. */
+    _handleInput = () => {
+        // Wait for IME completion and ignore repeated native search events
+        if (!this._composing && this.el.value !== this._query) {
+            // Track the latest result promise
+            this.ready = this.refresh();
+        }
+    };
+    /** Clear the field through its visible action. */
+    _handleClear = () => {
+        // Run the shared clear behavior
+        this.clear();
+    };
+    /** Open the search from its accessible native button. */
+    _handleExpand = () => {
+        // Reveal and focus the native input
+        this.expand();
+    };
+    /** Follow programmatic focus on the original native input. */
+    _handleFocusIn = (event) => {
+        // Avoid reopening when Escape returns focus to the toggle
+        if (event.target === this.el) {
+            // Reveal the focused native input
+            this._setExpanded(true);
+        }
+    };
+    /** Collapse empty searches after focus has moved outside the whole field. */
+    _handleFocusOut = () => {
+        // Wait for the browser to assign the next focused element
+        queueMicrotask(() => {
+            // Ignore internal focus changes and disposed instances
+            if (!this._destroyed && !this.el.value && !this.wrapper.contains(document.activeElement)) {
+                // Return to the compact search action
+                this._setExpanded(false);
+            }
+        });
+    };
+    /** Clear with Escape and collapse expandable fields back to their opener. */
+    _handleKeydown = (event) => {
+        // Leave composition and disabled fields untouched
+        if (event.key === "Escape" && !event.isComposing && !this._composing && !this.el.matches(":disabled")) {
+            // Determine whether the query can be cleared
+            const canClear = Boolean(this.el.value) && !this.el.readOnly;
+            // Determine whether an empty expandable field can close
+            const canCollapse = this.options.expandable && this.isExpanded && !this.el.value;
+            // Consume Escape only when it performs a search action
+            if (canClear || canCollapse) {
+                // Prevent native search cancellation from repeating the action
+                event.preventDefault();
+                // Keep parent popup shortcuts from closing the search workflow
+                event.stopPropagation();
+                // Reset editable queries through the shared clear behavior
+                if (canClear) {
+                    // Clear the application filter and emit native editing events
+                    this.clear();
+                }
+                // Collapse expandable inputs while always-open fields retain focus
+                this.collapse();
+            }
+        }
+    };
+    /** Pause matching while composing a character. */
+    _handleCompositionStart = () => {
+        // Mark the composition as active
+        this._composing = true;
+        // Invalidate a search started before composition
+        this._request++;
+        // Remove obsolete match feedback
+        this._status.textContent = "";
+    };
+    /** Match the final composed value. */
+    _handleCompositionEnd = () => {
+        // Resume ordinary input handling
+        this._composing = false;
+        // Recompute even if composition restored the previous value
+        this.ready = this.refresh();
+    };
+    /** Follow the browser's default form reset action. */
+    _handleReset = (event) => {
+        // Replace any previously queued reset update
+        clearTimeout(this._resetTimer);
+        // Wait until native default values have been restored
+        this._resetTimer = setTimeout(() => {
+            // Respect resets canceled by the application
+            if (!event.defaultPrevented && !this._destroyed) {
+                // Recompute matches for the restored value
+                this.ready = this.refresh();
+            }
+        }, 0);
+    };
+}
+
 const _defaults$a = {};
 // @implement /Users/kzarshenas/Sites/RodeoFx/rodeo_toolkit_2/app/Environment/Partials/PlanningToolbar.ts
-// Generic version of that file's track-indicator sliding and expandable
-// search behavior, decoupled from the page-specific filter/state-binding
-// system (UtilityFilter) the source used - here it's just plain DOM state.
+// Generic track indicators and search ownership, with all search behavior
+// delegated to SearchInput instead of the application filter/state system.
 class Toolbar extends Component {
     _tracks;
+    /** Search fields initialized and owned by this toolbar. */
+    _searchInputs = [];
     constructor(el, options) {
+        // Dispose an earlier toolbar instance before initialization
         super(el, options, Toolbar);
+        // Store the public instance
         this.el.M_Toolbar = this;
-        this.options = {
-            ...Toolbar.defaults,
-            ...options
-        };
+        // Merge application options with defaults
+        this.options = { ...Toolbar.defaults, ...options };
+        // Locate segmented track controls
         this._tracks = Array.from(this.el.querySelectorAll('.toolbar-track'));
+        // Delegate all search behavior to the reusable component
+        this._initSearchInputs();
+        // Bind toolbar-specific track interactions
         this._setupEventHandlers();
+        // Position indicators without an initial transition
         this._tracks.forEach((track) => this._moveIndicator(track, false));
-        // A custom/web font can still be loading at construction time; its
-        // metrics landing after this first measurement would leave the
-        // indicator very slightly offset from the (now differently-sized)
-        // text it's supposed to sit behind. Re-measure once fonts are ready.
+        // Re-measure after fonts finish loading
         if (typeof document !== 'undefined' && document.fonts) {
+            // Wait for final font metrics before updating indicators
             document.fonts.ready.then(() => {
+                // Measure each track with the loaded font
                 this._tracks.forEach((track) => this._moveIndicator(track, false));
             });
         }
@@ -12418,10 +13323,25 @@ class Toolbar extends Component {
         return super.init(els, options, Toolbar);
     }
     static getInstance(el) {
-        return el.M_Toolbar;
+        // Prepare result
+        const result = el.M_Toolbar;
+        // Return result
+        return result;
     }
     destroy() {
+        // Release toolbar-specific listeners
         this._removeEventHandlers();
+        // Dispose only search instances still owned by this toolbar
+        for (const search of this._searchInputs) {
+            // Preserve instances explicitly replaced by the application
+            if (SearchInput.getInstance(search.el) === search) {
+                // Restore the native input or original toolbar search markup
+                search.destroy();
+            }
+        }
+        // Release ownership references
+        this._searchInputs = [];
+        // Release the public toolbar instance
         this.el.M_Toolbar = undefined;
     }
     /**
@@ -12432,20 +13352,29 @@ class Toolbar extends Component {
     updateIndicators() {
         this._tracks.forEach((track) => this._moveIndicator(track, true));
     }
+    /** Initialize modern and legacy search markup through one implementation. */
+    _initSearchInputs() {
+        // Collect fields that have not opted out of automatic initialization
+        const inputs = this.el.querySelectorAll('input[data-search-input]:not(.no-autoinit), input.toolbar-search-input:not(.no-autoinit)');
+        // Initialize only fields belonging to this toolbar
+        for (const input of inputs) {
+            // Keep nested toolbar ownership and explicit application instances intact
+            if (input.closest('.toolbar') === this.el && !SearchInput.getInstance(input)) {
+                // Track the shared component for teardown
+                this._searchInputs.push(SearchInput.init(input, this.options.search));
+            }
+        }
+    }
     _setupEventHandlers() {
+        // Listen for segmented track selection
         this.el.addEventListener('click', this._handleTrackClick);
-        this.el.addEventListener('focusin', this._handleSearchFocusIn);
-        this.el.addEventListener('focusout', this._handleSearchFocusOut);
-        this.el.addEventListener('input', this._handleSearchInput);
-        this.el.addEventListener('keydown', this._handleSearchKeydown);
+        // Re-measure track indicators when layout changes
         window.addEventListener('resize', this._handleWindowResize);
     }
     _removeEventHandlers() {
+        // Release segmented track selection
         this.el.removeEventListener('click', this._handleTrackClick);
-        this.el.removeEventListener('focusin', this._handleSearchFocusIn);
-        this.el.removeEventListener('focusout', this._handleSearchFocusOut);
-        this.el.removeEventListener('input', this._handleSearchInput);
-        this.el.removeEventListener('keydown', this._handleSearchKeydown);
+        // Release viewport layout updates
         window.removeEventListener('resize', this._handleWindowResize);
     }
     _handleTrackClick = (e) => {
@@ -12458,36 +13387,6 @@ class Toolbar extends Component {
         track.querySelectorAll('.toolbar-track-item.is-active').forEach((el) => el.classList.remove('is-active'));
         item.classList.add('is-active');
         this._moveIndicator(track, true);
-    };
-    _handleSearchFocusIn = (e) => {
-        const search = e.target.closest('.toolbar-search');
-        if (search)
-            search.classList.add('is-expanded');
-    };
-    _handleSearchFocusOut = (e) => {
-        const search = e.target.closest('.toolbar-search');
-        if (!search)
-            return;
-        const input = search.querySelector('.toolbar-search-input');
-        if (input && input.value === '')
-            search.classList.remove('is-expanded');
-    };
-    _handleSearchInput = (e) => {
-        const input = e.target;
-        if (!input.classList.contains('toolbar-search-input'))
-            return;
-        const search = input.closest('.toolbar-search');
-        if (search)
-            search.classList.toggle('is-expanded', input.value !== '' || document.activeElement === input);
-    };
-    _handleSearchKeydown = (e) => {
-        if (e.key !== 'Escape')
-            return;
-        const input = e.target.closest('.toolbar-search')?.querySelector('.toolbar-search-input');
-        if (!input)
-            return;
-        input.value = '';
-        input.blur();
     };
     _handleWindowResize = () => {
         this._tracks.forEach((track) => this._moveIndicator(track, false));
@@ -19284,6 +20183,7 @@ function toast(options) {
  * @param options Options for each component.
  */
 function AutoInit(context = document.body, options) {
+    // Collect eligible component elements
     const registry = {
         TinyNavbar: context.querySelectorAll('.navbar-tiny:not(.no-autoinit)'),
         NavbarAutoHide: context.querySelectorAll('.navbar-hide-on-scroll:not(.no-autoinit)'),
@@ -19319,6 +20219,7 @@ function AutoInit(context = document.body, options) {
         // Excludes .fixed-action-btn.toolbar - that's an unrelated FAB display
         // mode reusing the same class name, not this component.
         Toolbar: context.querySelectorAll('.toolbar:not(.fixed-action-btn):not(.no-autoinit)'),
+        SearchInput: context.querySelectorAll('input[data-search-input]:not(.no-autoinit), input.toolbar-search-input:not(.no-autoinit)'),
         PasswordInput: context.querySelectorAll('input[data-password-toggle]:not(.no-autoinit)'),
         NumberInput: context.querySelectorAll('input[data-type="number"]:not([data-otp]):not([data-maskito]):not(.no-autoinit)'),
         ColorInput: context.querySelectorAll('input[type="color"][data-color-picker="pickr"]:not(.no-autoinit)'),
@@ -19326,41 +20227,79 @@ function AutoInit(context = document.body, options) {
         FileInput: context.querySelectorAll('.file-field[data-file-picker="filepond"]:not(.no-autoinit)'),
         TomSelectField: context.querySelectorAll('select.tomselected:not(.no-autoinit)')
     };
+    // Initialize TinyNavbar components
     TinyNavbar.init(registry.TinyNavbar, options?.TinyNavbar ?? {});
+    // Initialize NavbarAutoHide components
     NavbarAutoHide.init(registry.NavbarAutoHide, options?.NavbarAutoHide ?? {});
+    // Initialize OtpInput components
     OtpInput.init(registry.OtpInput, options?.OtpInput ?? {});
+    // Initialize MaskitoInput components
     MaskitoInput.init(registry.MaskitoInput, options?.MaskitoInput ?? {});
+    // Initialize RichTextarea components
     RichTextarea.init(registry.RichTextarea, options?.RichTextarea ?? {});
+    // Initialize CodeCard components
     CodeCard.init(registry.CodeCard, options?.CodeCard ?? {});
+    // Initialize Autocomplete components
     Autocomplete.init(registry.Autocomplete, options?.Autocomplete ?? {});
+    // Initialize Loading components
     Loading.init(registry.Loading, options?.Loading ?? {});
+    // Initialize Alert components
     Alert.init(registry.Alert, options?.Alert ?? {});
+    // Initialize Kanban components
     Kanban.init(registry.Kanban, options?.Kanban ?? {});
+    // Initialize Gantt components
     Gantt.init(registry.Gantt, options?.Gantt ?? {});
+    // Initialize Cards components
     Cards.init(registry.Cards, options?.Cards ?? {});
+    // Initialize Carousel components
     Carousel.init(registry.Carousel, options?.Carousel ?? {});
+    // Initialize Chips components
     Chips.init(registry.Chips, options?.Chips ?? {});
+    // Initialize Collapsible components
     Collapsible.init(registry.Collapsible, options?.Collapsible ?? {});
+    // Initialize Datepicker components
     Datepicker.init(registry.Datepicker, options?.Datepicker ?? {});
+    // Initialize Dropdown components
     Dropdown.init(registry.Dropdown, options?.Dropdown ?? {});
+    // Initialize Materialbox components
     Materialbox.init(registry.Materialbox, options?.Materialbox ?? {});
+    // Initialize Modal components
     Modal.init(registry.Modal, options?.Modal ?? {});
+    // Initialize Parallax components
     Parallax.init(registry.Parallax, options?.Parallax ?? {});
+    // Initialize Pushpin components
     Pushpin.init(registry.Pushpin, options?.Pushpin ?? {});
+    // Initialize ScrollSpy components
     ScrollSpy.init(registry.ScrollSpy, options?.ScrollSpy ?? {});
+    // Initialize FormSelect components
     FormSelect.init(registry.FormSelect, options?.FormSelect ?? {});
+    // Initialize Sidenav components
     Sidenav.init(registry.Sidenav, options?.Sidenav ?? {});
+    // Initialize Tabs components
     Tabs.init(registry.Tabs, options?.Tabs ?? {});
+    // Initialize TapTarget components
     TapTarget.init(registry.TapTarget, options?.TapTarget ?? {});
+    // Initialize Timepicker components
     Timepicker.init(registry.Timepicker, options?.Timepicker ?? {});
+    // Initialize Tooltip components
     Tooltip.init(registry.Tooltip, options?.Tooltip ?? {});
+    // Initialize FloatingActionButton components
     FloatingActionButton.init(registry.FloatingActionButton, options?.FloatingActionButton ?? {});
+    // Initialize shared search fields before toolbars adopt uninitialized inputs
+    SearchInput.init(registry.SearchInput, options?.SearchInput ?? {});
+    // Initialize Toolbar components without replacing configured search instances
     Toolbar.init(registry.Toolbar, options?.Toolbar ?? {});
+    // Initialize PasswordInput components
     PasswordInput.init(registry.PasswordInput, options?.PasswordInput ?? {});
+    // Initialize NumberInput components
     NumberInput.init(registry.NumberInput, options?.NumberInput ?? {});
+    // Initialize ColorInput components
     ColorInput.init(registry.ColorInput, options?.ColorInput ?? {});
+    // Initialize AirDatepickerField components
     AirDatepickerField.init(registry.AirDatepickerField, options?.AirDatepickerField ?? {});
+    // Initialize FileInput components
     FileInput.init(registry.FileInput, options?.FileInput ?? {});
+    // Initialize TomSelectField components
     TomSelectField.init(registry.TomSelectField, options?.TomSelectField ?? {});
 }
 // Init
@@ -19376,4 +20315,4 @@ Waves.Init();
 Range.Init();
 Cards.Init();
 
-export { AirDatepickerField, Alert, AutoInit, Autocomplete, Cards, Carousel, CharacterCounter, Chips, CodeCard, Collapsible, ColorInput, CrazyButton, CrazyLoading, Datepicker, Dropdown, Editor, FileInput, FloatingActionButton, FormSelect, Forms, Gantt, Kanban, Kmcomponent, Loading, LoadingScreenBtn, MaskitoInput, Materialbox, Modal, NavbarAutoHide, NumberInput, OrgChart, OtpInput, Parallax, PasswordInput, Popup, Pushpin, Range, RangeInterval, RichTextarea, ScreenplayEditor, ScriptEditor, ScrollSpy, Sidenav, Slider, Storyboard, Tabs, TapTarget, Timepicker, TinyNavbar, Toast, TomSelectField, Toolbar, Tooltip, Waves, chartPrintLayout, enableCardHandles, enableChartConnections, enableChartGestures, initListChecklist, initMaterialButtons, initNavbarScroll, printChart, toast, version };
+export { AirDatepickerField, Alert, AutoInit, Autocomplete, Cards, Carousel, CharacterCounter, Chips, CodeCard, Collapsible, ColorInput, CrazyButton, CrazyLoading, Datepicker, Dropdown, Editor, FileInput, FloatingActionButton, FormSelect, Forms, Gantt, Kanban, Kmcomponent, Loading, LoadingScreenBtn, MaskitoInput, Materialbox, Modal, NavbarAutoHide, NumberInput, OrgChart, OtpInput, Parallax, PasswordInput, Popup, Pushpin, Range, RangeInterval, RichTextarea, ScreenplayEditor, ScriptEditor, ScrollSpy, SearchInput, Sidenav, Slider, Storyboard, Tabs, TapTarget, Timepicker, TinyNavbar, Toast, TomSelectField, Toolbar, Tooltip, Waves, chartPrintLayout, enableCardHandles, enableChartConnections, enableChartGestures, initListChecklist, initMaterialButtons, initNavbarScroll, printChart, toast, version };

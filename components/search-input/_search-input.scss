@@ -1,0 +1,152 @@
+/// Search Input
+/// Rounded standalone and toolbar filtering with accessible match feedback.
+
+.search-input {
+    --_search-input-size: var(--search-input-height, 40px);
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: var(--search-input-width, 380px);
+    max-width: 100%;
+    min-width: 0;
+    min-height: var(--_search-input-size);
+    gap: 6px;
+    padding: 0 10px;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 999px;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+
+    /// Fill authored grid columns or explicitly requested parent widths.
+    &.search-input-full-width {
+        width: var(--search-input-width, 100%);
+    }
+
+    &:focus-within {
+        outline: 2px solid var(--md-sys-color-primary);
+        outline-offset: 1px;
+    }
+
+    &.is-disabled {
+        opacity: 0.5;
+    }
+
+    > input.search-input-field {
+        flex: 1 1 auto;
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        height: auto;
+        margin: 0;
+        padding: 6px 0;
+        border: 0;
+        border-radius: 0;
+        outline: none;
+        box-shadow: none;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+
+        &::placeholder {
+            color: var(--md-sys-color-on-surface-variant);
+            opacity: 1;
+        }
+
+        /// Keep a single clear control, including when clearable is false.
+        &::-webkit-search-cancel-button,
+        &::-webkit-search-decoration {
+            appearance: none;
+        }
+    }
+
+    .search-input-icon {
+        flex: 0 0 auto;
+        font-size: 22px;
+        line-height: 1;
+    }
+
+    > .search-input-clear,
+    > .search-input-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 28px;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+
+        &[hidden] {
+            display: none;
+        }
+
+        &:hover:not(:disabled) {
+            background: var(--md-sys-color-surface-variant);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--md-sys-color-primary);
+            outline-offset: 1px;
+        }
+
+        &:disabled {
+            cursor: default;
+            opacity: 0.5;
+        }
+    }
+
+    > .search-input-status {
+        flex: 0 0 auto;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+}
+
+/// Keep the complete field visible when used as one toolbar item.
+.toolbar:not(.fixed-action-btn) .search-input {
+    --_search-input-size: var(--search-input-height, 34px);
+    flex: 0 0 auto;
+}
+
+/// Collapse to a keyboard-accessible icon while retaining the native input.
+.search-input.search-input-expandable {
+    position: relative;
+    transition: width 0.2s cubic-bezier(0.2, 0.7, 0.3, 1);
+
+    > .search-input-toggle {
+        margin-inline-start: -6px;
+    }
+
+    &:not(.is-expanded) {
+        width: var(--_search-input-size);
+        justify-content: center;
+        gap: 0;
+        padding: 2px;
+
+        > .search-input-toggle {
+            margin: 0;
+        }
+
+        /// Programmatic focus still works; JavaScript manages sequential focus.
+        > :not(.search-input-toggle) {
+            position: absolute;
+            width: 0;
+            min-width: 0;
+            max-width: 0;
+            padding: 0;
+            overflow: hidden;
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .search-input.search-input-expandable {
+        transition: none;
+    }
+}

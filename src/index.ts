@@ -34,6 +34,9 @@ import { Toast, ToastOptions } from '../components/snackbar/toasts';
 import { Tooltip, TooltipOptions } from '../components/tooltip/tooltip';
 import { Range, RangeInterval } from '../components/slider/range';
 import { Toolbar, ToolbarOptions } from '../components/toolbar/toolbar';
+export type { ToolbarOptions } from '../components/toolbar/toolbar';
+import { SearchInput, type SearchInputOptions } from '../components/search-input/search-input';
+export type { SearchInputOptions } from '../components/search-input/search-input';
 import { PasswordInput, PasswordInputOptions } from '../components/password-input/password-input';
 import { NumberInput, NumberInputOptions } from '../components/number-input/number-input';
 import { ColorInput, ColorInputOptions } from '../components/color-input/color-input';
@@ -93,6 +96,7 @@ export {
   Range,
   RangeInterval,
   Toolbar,
+  SearchInput,
   PasswordInput,
   NumberInput,
   ColorInput,
@@ -142,6 +146,7 @@ export interface AutoInitOptions {
   Tooltip?: Partial<TooltipOptions>;
   FloatingActionButton?: Partial<FloatingActionButtonOptions>;
   Toolbar?: Partial<ToolbarOptions>;
+  SearchInput?: Partial<SearchInputOptions>;
   PasswordInput?: Partial<PasswordInputOptions>;
   NumberInput?: Partial<NumberInputOptions>;
   ColorInput?: Partial<ColorInputOptions>;
@@ -156,6 +161,7 @@ export interface AutoInitOptions {
  * @param options Options for each component.
  */
 export function AutoInit(context: HTMLElement = document.body, options?: Partial<AutoInitOptions>) {
+  // Collect eligible component elements
   const registry = {
     TinyNavbar: context.querySelectorAll('.navbar-tiny:not(.no-autoinit)'),
     NavbarAutoHide: context.querySelectorAll('.navbar-hide-on-scroll:not(.no-autoinit)'),
@@ -191,6 +197,7 @@ export function AutoInit(context: HTMLElement = document.body, options?: Partial
     // Excludes .fixed-action-btn.toolbar - that's an unrelated FAB display
     // mode reusing the same class name, not this component.
     Toolbar: context.querySelectorAll('.toolbar:not(.fixed-action-btn):not(.no-autoinit)'),
+    SearchInput: context.querySelectorAll('input[data-search-input]:not(.no-autoinit), input.toolbar-search-input:not(.no-autoinit)'),
     PasswordInput: context.querySelectorAll('input[data-password-toggle]:not(.no-autoinit)'),
     NumberInput: context.querySelectorAll('input[data-type="number"]:not([data-otp]):not([data-maskito]):not(.no-autoinit)'),
     ColorInput: context.querySelectorAll('input[type="color"][data-color-picker="pickr"]:not(.no-autoinit)'),
@@ -198,41 +205,116 @@ export function AutoInit(context: HTMLElement = document.body, options?: Partial
     FileInput: context.querySelectorAll('.file-field[data-file-picker="filepond"]:not(.no-autoinit)'),
     TomSelectField: context.querySelectorAll('select.tomselected:not(.no-autoinit)')
   };
+
+  // Initialize TinyNavbar components
   TinyNavbar.init(registry.TinyNavbar, options?.TinyNavbar ?? {});
+
+  // Initialize NavbarAutoHide components
   NavbarAutoHide.init(registry.NavbarAutoHide, options?.NavbarAutoHide ?? {});
+
+  // Initialize OtpInput components
   OtpInput.init(registry.OtpInput, options?.OtpInput ?? {});
+
+  // Initialize MaskitoInput components
   MaskitoInput.init(registry.MaskitoInput, options?.MaskitoInput ?? {});
+
+  // Initialize RichTextarea components
   RichTextarea.init(registry.RichTextarea, options?.RichTextarea ?? {});
+
+  // Initialize CodeCard components
   CodeCard.init(registry.CodeCard, options?.CodeCard ?? {});
+
+  // Initialize Autocomplete components
   Autocomplete.init(registry.Autocomplete, options?.Autocomplete ?? {});
+
+  // Initialize Loading components
   Loading.init(registry.Loading, options?.Loading ?? {});
+
+  // Initialize Alert components
   Alert.init(registry.Alert, options?.Alert ?? {});
+
+  // Initialize Kanban components
   Kanban.init(registry.Kanban, options?.Kanban ?? {});
+
+  // Initialize Gantt components
   Gantt.init(registry.Gantt, options?.Gantt ?? {});
+
+  // Initialize Cards components
   Cards.init(registry.Cards, options?.Cards ?? {});
+
+  // Initialize Carousel components
   Carousel.init(registry.Carousel, options?.Carousel ?? {});
+
+  // Initialize Chips components
   Chips.init(registry.Chips, options?.Chips ?? {});
+
+  // Initialize Collapsible components
   Collapsible.init(registry.Collapsible, options?.Collapsible ?? {});
+
+  // Initialize Datepicker components
   Datepicker.init(registry.Datepicker, options?.Datepicker ?? {});
+
+  // Initialize Dropdown components
   Dropdown.init(registry.Dropdown, options?.Dropdown ?? {});
+
+  // Initialize Materialbox components
   Materialbox.init(registry.Materialbox, options?.Materialbox ?? {});
+
+  // Initialize Modal components
   Modal.init(registry.Modal, options?.Modal ?? {});
+
+  // Initialize Parallax components
   Parallax.init(registry.Parallax, options?.Parallax ?? {});
+
+  // Initialize Pushpin components
   Pushpin.init(registry.Pushpin, options?.Pushpin ?? {});
+
+  // Initialize ScrollSpy components
   ScrollSpy.init(registry.ScrollSpy, options?.ScrollSpy ?? {});
+
+  // Initialize FormSelect components
   FormSelect.init(registry.FormSelect, options?.FormSelect ?? {});
+
+  // Initialize Sidenav components
   Sidenav.init(registry.Sidenav, options?.Sidenav ?? {});
+
+  // Initialize Tabs components
   Tabs.init(registry.Tabs, options?.Tabs ?? {});
+
+  // Initialize TapTarget components
   TapTarget.init(registry.TapTarget, options?.TapTarget ?? {});
+
+  // Initialize Timepicker components
   Timepicker.init(registry.Timepicker, options?.Timepicker ?? {});
+
+  // Initialize Tooltip components
   Tooltip.init(registry.Tooltip, options?.Tooltip ?? {});
+
+  // Initialize FloatingActionButton components
   FloatingActionButton.init(registry.FloatingActionButton, options?.FloatingActionButton ?? {});
+
+  // Initialize shared search fields before toolbars adopt uninitialized inputs
+  SearchInput.init(registry.SearchInput, options?.SearchInput ?? {});
+
+  // Initialize Toolbar components without replacing configured search instances
   Toolbar.init(registry.Toolbar, options?.Toolbar ?? {});
+
+  // Initialize PasswordInput components
   PasswordInput.init(registry.PasswordInput, options?.PasswordInput ?? {});
+
+  // Initialize NumberInput components
   NumberInput.init(registry.NumberInput, options?.NumberInput ?? {});
+
+  // Initialize ColorInput components
   ColorInput.init(registry.ColorInput, options?.ColorInput ?? {});
+
+  // Initialize AirDatepickerField components
   AirDatepickerField.init(registry.AirDatepickerField, options?.AirDatepickerField ?? {});
+
+  // Initialize FileInput components
   FileInput.init(registry.FileInput, options?.FileInput ?? {});
+
+  // Initialize TomSelectField components
   TomSelectField.init(registry.TomSelectField, options?.TomSelectField ?? {});
 }
 

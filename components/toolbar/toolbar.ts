@@ -1,35 +1,52 @@
+import { SearchInput, type SearchInputOptions } from '../search-input/search-input';
 import { Component, BaseOptions, InitElements, MElement } from '../../src/component';
 
-export interface ToolbarOptions extends BaseOptions {}
+export interface ToolbarOptions extends BaseOptions {
+  /** Options for search fields initialized by this toolbar. */
+  search?: Partial<SearchInputOptions>;
+}
 
 const _defaults: ToolbarOptions = {};
 
 // @implement /Users/kzarshenas/Sites/RodeoFx/rodeo_toolkit_2/app/Environment/Partials/PlanningToolbar.ts
-// Generic version of that file's track-indicator sliding and expandable
-// search behavior, decoupled from the page-specific filter/state-binding
-// system (UtilityFilter) the source used - here it's just plain DOM state.
+// Generic track indicators and search ownership, with all search behavior
+// delegated to SearchInput instead of the application filter/state system.
 export class Toolbar extends Component<ToolbarOptions> {
   _tracks: HTMLElement[];
 
+  /** Search fields initialized and owned by this toolbar. */
+  private _searchInputs: SearchInput[] = [];
+
+  /** Native element carrying its toolbar instance. */
+  declare el: HTMLElement & { M_Toolbar?: Toolbar };
+
   constructor(el: HTMLElement, options: Partial<ToolbarOptions>) {
+    // Dispose an earlier toolbar instance before initialization
     super(el, options, Toolbar);
-    (this.el as any).M_Toolbar = this;
 
-    this.options = {
-      ...Toolbar.defaults,
-      ...options
-    };
+    // Store the public instance
+    this.el.M_Toolbar = this;
 
+    // Merge application options with defaults
+    this.options = { ...Toolbar.defaults, ...options };
+
+    // Locate segmented track controls
     this._tracks = Array.from(this.el.querySelectorAll<HTMLElement>('.toolbar-track'));
+
+    // Delegate all search behavior to the reusable component
+    this._initSearchInputs();
+
+    // Bind toolbar-specific track interactions
     this._setupEventHandlers();
+
+    // Position indicators without an initial transition
     this._tracks.forEach((track) => this._moveIndicator(track, false));
 
-    // A custom/web font can still be loading at construction time; its
-    // metrics landing after this first measurement would leave the
-    // indicator very slightly offset from the (now differently-sized)
-    // text it's supposed to sit behind. Re-measure once fonts are ready.
+    // Re-measure after fonts finish loading
     if (typeof document !== 'undefined' && document.fonts) {
+      // Wait for final font metrics before updating indicators
       document.fonts.ready.then(() => {
+        // Measure each track with the loaded font
         this._tracks.forEach((track) => this._moveIndicator(track, false));
       });
     }
@@ -49,12 +66,31 @@ export class Toolbar extends Component<ToolbarOptions> {
   }
 
   static getInstance(el: HTMLElement): Toolbar {
-    return (el as any).M_Toolbar;
+    // Prepare result
+    const result = (el as HTMLElement & { M_Toolbar?: Toolbar }).M_Toolbar;
+
+    // Return result
+    return result;
   }
 
   destroy() {
+    // Release toolbar-specific listeners
     this._removeEventHandlers();
-    (this.el as any).M_Toolbar = undefined;
+
+    // Dispose only search instances still owned by this toolbar
+    for (const search of this._searchInputs) {
+      // Preserve instances explicitly replaced by the application
+      if (SearchInput.getInstance(search.el) === search) {
+        // Restore the native input or original toolbar search markup
+        search.destroy();
+      }
+    }
+
+    // Release ownership references
+    this._searchInputs = [];
+
+    // Release the public toolbar instance
+    this.el.M_Toolbar = undefined;
   }
 
   /**
@@ -66,21 +102,34 @@ export class Toolbar extends Component<ToolbarOptions> {
     this._tracks.forEach((track) => this._moveIndicator(track, true));
   }
 
+  /** Initialize modern and legacy search markup through one implementation. */
+  private _initSearchInputs(): void {
+    // Collect fields that have not opted out of automatic initialization
+    const inputs = this.el.querySelectorAll<HTMLInputElement>('input[data-search-input]:not(.no-autoinit), input.toolbar-search-input:not(.no-autoinit)');
+
+    // Initialize only fields belonging to this toolbar
+    for (const input of inputs) {
+      // Keep nested toolbar ownership and explicit application instances intact
+      if (input.closest('.toolbar') === this.el && !SearchInput.getInstance(input)) {
+        // Track the shared component for teardown
+        this._searchInputs.push(SearchInput.init(input, this.options.search));
+      }
+    }
+  }
+
   _setupEventHandlers() {
+    // Listen for segmented track selection
     this.el.addEventListener('click', this._handleTrackClick);
-    this.el.addEventListener('focusin', this._handleSearchFocusIn);
-    this.el.addEventListener('focusout', this._handleSearchFocusOut);
-    this.el.addEventListener('input', this._handleSearchInput);
-    this.el.addEventListener('keydown', this._handleSearchKeydown);
+
+    // Re-measure track indicators when layout changes
     window.addEventListener('resize', this._handleWindowResize);
   }
 
   _removeEventHandlers() {
+    // Release segmented track selection
     this.el.removeEventListener('click', this._handleTrackClick);
-    this.el.removeEventListener('focusin', this._handleSearchFocusIn);
-    this.el.removeEventListener('focusout', this._handleSearchFocusOut);
-    this.el.removeEventListener('input', this._handleSearchInput);
-    this.el.removeEventListener('keydown', this._handleSearchKeydown);
+
+    // Release viewport layout updates
     window.removeEventListener('resize', this._handleWindowResize);
   }
 
@@ -93,33 +142,6 @@ export class Toolbar extends Component<ToolbarOptions> {
     track.querySelectorAll('.toolbar-track-item.is-active').forEach((el) => el.classList.remove('is-active'));
     item.classList.add('is-active');
     this._moveIndicator(track, true);
-  };
-
-  _handleSearchFocusIn = (e: FocusEvent) => {
-    const search = (e.target as HTMLElement).closest('.toolbar-search');
-    if (search) search.classList.add('is-expanded');
-  };
-
-  _handleSearchFocusOut = (e: FocusEvent) => {
-    const search = (e.target as HTMLElement).closest('.toolbar-search');
-    if (!search) return;
-    const input = search.querySelector<HTMLInputElement>('.toolbar-search-input');
-    if (input && input.value === '') search.classList.remove('is-expanded');
-  };
-
-  _handleSearchInput = (e: Event) => {
-    const input = e.target as HTMLInputElement;
-    if (!input.classList.contains('toolbar-search-input')) return;
-    const search = input.closest('.toolbar-search');
-    if (search) search.classList.toggle('is-expanded', input.value !== '' || document.activeElement === input);
-  };
-
-  _handleSearchKeydown = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
-    const input = (e.target as HTMLElement).closest('.toolbar-search')?.querySelector<HTMLInputElement>('.toolbar-search-input');
-    if (!input) return;
-    input.value = '';
-    input.blur();
   };
 
   _handleWindowResize = () => {

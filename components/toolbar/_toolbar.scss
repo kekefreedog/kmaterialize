@@ -246,7 +246,7 @@
     font-size: 18px;
   }
 
-  span {
+  > span {
     line-height: 1;
     // Measured against the actual track/thumb center: a "-"/"+" glyph's
     // ink sits a few px below the middle of its own line box in this
@@ -264,7 +264,7 @@
 // A search field that starts as just an icon button and expands into a
 // full text input once focused (or once it has a value) - Toolbar's JS
 // toggles the .is-expanded class.
-.toolbar-search {
+.toolbar-search:not(.search-input) {
   display: inline-flex;
   align-items: center;
   width: 34px;

@@ -2693,6 +2693,10 @@ declare class Range extends Component<RangeOptions> {
     private _handleNumberBlur;
     private _showValue;
     private _activate;
+    /** Close visible feedback and release any top-layer entry. */
+    private _hideIndicator;
+    /** Follow page scrolling and horizontal toolbar scrolling while open. */
+    private _handleScroll;
     private _handleInput;
     private _handleDown;
     private _handleUp;
@@ -2745,10 +2749,169 @@ declare class RangeInterval extends Component<RangeIntervalOptions> {
     destroy(): void;
 }
 
+/**
+ * Search Input
+ *
+ * Reusable Studio Resource search field with application-owned matching.
+ * @package kmaterialize
+ */
+/** Dependencies */
+
+/** Enhance a native input without taking ownership of application filtering. */
+declare class SearchInput extends Component<SearchInputOptions> {
+    /** Original input used for labels, events and form submission. */
+    el: SearchInputElement;
+    /** Completion of the most recently requested search. */
+    ready: Promise<void>;
+    /** Generated control wrapper. */
+    wrapper: HTMLElement;
+    /** Optional accessible expansion button. */
+    private _toggle;
+    /** Legacy toolbar container retained across initialization. */
+    private _legacyWrapper;
+    /** Original classes on an adopted toolbar container. */
+    private _legacyWrapperClass;
+    /** Authored legacy toggle reused by the shared search implementation. */
+    private _legacyToggle;
+    /** Original toggle attributes and child nodes restored on disposal. */
+    private _toggleAttributes;
+    /** Original toggle children, including attached application listeners. */
+    private _toggleChildren;
+    /** Native focus attributes temporarily changed by collapsed mode. */
+    private _inputAttributes;
+    /** Original input identifier when expansion needs to generate one. */
+    private _originalInputId;
+    /** Identifier generated for aria-controls, if needed. */
+    private _generatedInputId;
+    /** Markup created by this instance, excluding any adopted toggle. */
+    private _generatedNodes;
+    /** Generated clear action. */
+    private _clear;
+    /** Accessible result feedback. */
+    private _status;
+    /** Listener lifetime. */
+    private _listeners;
+    /** Disabled and readonly state observer. */
+    private _observer;
+    /** Classes added by this instance. */
+    private _addedClasses;
+    /** Current request generation. */
+    private _request;
+    /** Last searched native input value. */
+    private _query;
+    /** Composition state for IME input. */
+    private _composing;
+    /** Prevent pending work from touching a destroyed control. */
+    private _destroyed;
+    /** Deferred native form reset synchronization. */
+    private _resetTimer;
+    /** Unique status identifiers, including inputs without an ID. */
+    private static _nextId;
+    /** Build the control around the supplied input. */
+    constructor(el: HTMLInputElement, options?: Partial<SearchInputOptions>);
+    /** Read default options. */
+    static get defaults(): SearchInputOptions;
+    /** Initialize one input. */
+    static init(el: HTMLInputElement, options?: Partial<SearchInputOptions>): SearchInput;
+    /** Initialize a collection of inputs. */
+    static init(els: InitElements<HTMLInputElement | MElement>, options?: Partial<SearchInputOptions>): SearchInput[];
+    /** Retrieve an input's current instance. */
+    static getInstance(el: HTMLInputElement): SearchInput;
+    /** Report whether the native input is currently presented. */
+    get isExpanded(): boolean;
+    /** Reveal the field and move keyboard focus into it. */
+    expand(): void;
+    /** Collapse an empty expandable field, retaining the accessible toggle. */
+    collapse(): void;
+    /** Read the native input value. */
+    getValue(): string;
+    /** Set a value and optionally emit bubbling input/change events. */
+    setValue(value: string, emit?: boolean): void;
+    /** Clear editable fields and preserve the user's keyboard workflow. */
+    clear(): void;
+    /** Recompute results after the query or application data changes. */
+    refresh(): Promise<void>;
+    /** Remove generated controls and release listeners and pending work. */
+    destroy(): void;
+    /** Read declarative presentation options without evaluating callbacks from HTML. */
+    private _readDataOptions;
+    /** Configure a generated or adopted toggle and preserve authored state. */
+    private _setupToggle;
+    /** Restore one native attribute after collapsed mode. */
+    private _restoreInputAttribute;
+    /** Synchronize visual and accessible expansion state. */
+    private _setExpanded;
+    /** Create a decorative icon using text rather than HTML. */
+    private _createIcon;
+    /** Synchronize the clear button with native input state. */
+    private _syncControls;
+    /** Match completed edits, including native cancellation. */
+    private _handleInput;
+    /** Clear the field through its visible action. */
+    private _handleClear;
+    /** Open the search from its accessible native button. */
+    private _handleExpand;
+    /** Follow programmatic focus on the original native input. */
+    private _handleFocusIn;
+    /** Collapse empty searches after focus has moved outside the whole field. */
+    private _handleFocusOut;
+    /** Clear with Escape and collapse expandable fields back to their opener. */
+    private _handleKeydown;
+    /** Pause matching while composing a character. */
+    private _handleCompositionStart;
+    /** Match the final composed value. */
+    private _handleCompositionEnd;
+    /** Follow the browser's default form reset action. */
+    private _handleReset;
+}
+/** Native element carrying its component instance. */
+type SearchInputElement = HTMLInputElement & {
+    M_SearchInput?: SearchInput;
+};
+/** Configuration shared by standalone and toolbar search inputs. */
+interface SearchInputOptions extends BaseOptions$1 {
+    /** Leading Material icon name; null hides it. */
+    icon: string | null;
+    /** Trailing Material icon name; null hides it. */
+    iconRight: string | null;
+    /** Show the explicit clear button when the field has text. */
+    clearable: boolean;
+    /** Material icon name used by the clear action. */
+    clearIcon: string;
+    /** Accessible clear action label. */
+    clearLabel: string;
+    /** Fill the containing block; grid columns already use their available width. */
+    fullWidth: boolean;
+    /** Collapse empty unfocused fields to an accessible search button. */
+    expandable: boolean;
+    /** Accessible name of the expansion button. */
+    expandLabel: string;
+    /** Display the returned count for nonempty queries. */
+    showMatches: boolean;
+    /** Label used for exactly one match. */
+    matchSingular: string;
+    /** Label used for zero or multiple matches. */
+    matchPlural: string;
+    /** Optional plain-text formatter, overriding both count labels. */
+    formatMatches: ((count: number, query: string, instance: SearchInput) => string) | null;
+    /** Filter or highlight application data and return its count; null hides feedback. */
+    getMatches: ((query: string, instance: SearchInput) => number | null | Promise<number | null>) | null;
+    /** Handle a failure from the current matching request or formatter. */
+    onError: ((error: unknown, query: string, instance: SearchInput) => void) | null;
+}
+
 interface ToolbarOptions extends BaseOptions$1 {
+    /** Options for search fields initialized by this toolbar. */
+    search?: Partial<SearchInputOptions>;
 }
 declare class Toolbar extends Component<ToolbarOptions> {
     _tracks: HTMLElement[];
+    /** Search fields initialized and owned by this toolbar. */
+    private _searchInputs;
+    /** Native element carrying its toolbar instance. */
+    el: HTMLElement & {
+        M_Toolbar?: Toolbar;
+    };
     constructor(el: HTMLElement, options: Partial<ToolbarOptions>);
     static get defaults(): ToolbarOptions;
     static init(el: HTMLElement, options?: Partial<ToolbarOptions>): Toolbar;
@@ -2761,13 +2924,11 @@ declare class Toolbar extends Component<ToolbarOptions> {
      * or after anything that could have changed the toolbar's layout/width.
      */
     updateIndicators(): void;
+    /** Initialize modern and legacy search markup through one implementation. */
+    private _initSearchInputs;
     _setupEventHandlers(): void;
     _removeEventHandlers(): void;
     _handleTrackClick: (e: MouseEvent) => void;
-    _handleSearchFocusIn: (e: FocusEvent) => void;
-    _handleSearchFocusOut: (e: FocusEvent) => void;
-    _handleSearchInput: (e: Event) => void;
-    _handleSearchKeydown: (e: KeyboardEvent) => void;
     _handleWindowResize: () => void;
     _moveIndicator(track: HTMLElement, animate: boolean): void;
 }
@@ -4477,6 +4638,7 @@ interface AutoInitOptions {
     Tooltip?: Partial<TooltipOptions>;
     FloatingActionButton?: Partial<FloatingActionButtonOptions>;
     Toolbar?: Partial<ToolbarOptions>;
+    SearchInput?: Partial<SearchInputOptions>;
     PasswordInput?: Partial<PasswordInputOptions>;
     NumberInput?: Partial<NumberInputOptions>;
     ColorInput?: Partial<ColorInputOptions>;
@@ -4491,5 +4653,5 @@ interface AutoInitOptions {
  */
 declare function AutoInit(context?: HTMLElement, options?: Partial<AutoInitOptions>): void;
 
-export { AirDatepickerField, Alert, AutoInit, Autocomplete, Cards, Carousel, CharacterCounter, Chips, CodeCard, Collapsible, ColorInput, CrazyButton, CrazyLoading, Datepicker, Dropdown, Editor, FileInput, FloatingActionButton, FormSelect, Forms, Gantt, Kanban, Kmcomponent, Loading, LoadingScreenBtn, MaskitoInput, Materialbox, Modal, NavbarAutoHide, NumberInput, OrgChart, OtpInput, Parallax, PasswordInput, Popup, Pushpin, Range, RangeInterval, RichTextarea, ScreenplayEditor, ScriptEditor, ScrollSpy, Sidenav, Slider, Storyboard, Tabs, TapTarget, Timepicker, TinyNavbar, Toast, TomSelectField, Toolbar, Tooltip, Waves, chartPrintLayout, enableCardHandles, enableChartConnections, enableChartGestures, initListChecklist, initMaterialButtons, initNavbarScroll, printChart, toast, version };
-export type { AutoInitOptions, ChartEndpoint, ChartPrintOptions, CodeCardOptions, EditorData, EditorDataSource, EditorEngine, EditorHelpers, EditorOptions, EditorSelectSettings, EditorSpreadsheetColumn, EditorSpreadsheetResult, EditorTemplate, EditorToolbar, GanttDependencyChange, GanttEditAction, GanttOptions, GanttProgressMeter, GanttTask, GanttTaskChange, GanttTone, GanttView, KmcomponentContext, KmcomponentOptions, KmcomponentProperties, KmcomponentProperty, KmcomponentStyles, KmcomponentTemplate, MaskitoInputOptions, NavbarAutoHideOptions, OrgChartAppearance, OrgChartData, OrgChartLink, OrgChartOptions, OrgChartPerson, OrgChartTeam, OtpInputOptions, PopupOptions, PopupResult, PopupStep, PopupStepConfirmationOptions, PopupStepContext, PopupStepsOptions, RangeIntervalOptions, RangeOptions, RichTextareaOptions, ScreenplayBlock, ScreenplayBlockType, ScreenplayDocument, ScreenplayEditorOptions, ScreenplayZoom, ScriptEditorOptions, ScriptEditorSelection, StoryboardOptions, StoryboardShot, TinyNavbarOptions, TinyNavbarPosition, ToastOptions };
+export { AirDatepickerField, Alert, AutoInit, Autocomplete, Cards, Carousel, CharacterCounter, Chips, CodeCard, Collapsible, ColorInput, CrazyButton, CrazyLoading, Datepicker, Dropdown, Editor, FileInput, FloatingActionButton, FormSelect, Forms, Gantt, Kanban, Kmcomponent, Loading, LoadingScreenBtn, MaskitoInput, Materialbox, Modal, NavbarAutoHide, NumberInput, OrgChart, OtpInput, Parallax, PasswordInput, Popup, Pushpin, Range, RangeInterval, RichTextarea, ScreenplayEditor, ScriptEditor, ScrollSpy, SearchInput, Sidenav, Slider, Storyboard, Tabs, TapTarget, Timepicker, TinyNavbar, Toast, TomSelectField, Toolbar, Tooltip, Waves, chartPrintLayout, enableCardHandles, enableChartConnections, enableChartGestures, initListChecklist, initMaterialButtons, initNavbarScroll, printChart, toast, version };
+export type { AutoInitOptions, ChartEndpoint, ChartPrintOptions, CodeCardOptions, EditorData, EditorDataSource, EditorEngine, EditorHelpers, EditorOptions, EditorSelectSettings, EditorSpreadsheetColumn, EditorSpreadsheetResult, EditorTemplate, EditorToolbar, GanttDependencyChange, GanttEditAction, GanttOptions, GanttProgressMeter, GanttTask, GanttTaskChange, GanttTone, GanttView, KmcomponentContext, KmcomponentOptions, KmcomponentProperties, KmcomponentProperty, KmcomponentStyles, KmcomponentTemplate, MaskitoInputOptions, NavbarAutoHideOptions, OrgChartAppearance, OrgChartData, OrgChartLink, OrgChartOptions, OrgChartPerson, OrgChartTeam, OtpInputOptions, PopupOptions, PopupResult, PopupStep, PopupStepConfirmationOptions, PopupStepContext, PopupStepsOptions, RangeIntervalOptions, RangeOptions, RichTextareaOptions, ScreenplayBlock, ScreenplayBlockType, ScreenplayDocument, ScreenplayEditorOptions, ScreenplayZoom, ScriptEditorOptions, ScriptEditorSelection, SearchInputOptions, StoryboardOptions, StoryboardShot, TinyNavbarOptions, TinyNavbarPosition, ToastOptions, ToolbarOptions };

@@ -98,44 +98,137 @@ export class Range extends Component<RangeOptions> {
   private _originalValueText: string | null;
 
   constructor(el: HTMLInputElement, options: Partial<RangeOptions>) {
+
+    // Initialize the component and dispose an earlier instance
     super(el, options, Range);
+
+    // Store the public range instance
     this.el['M_Range'] = this;
+
+    // Merge application options with defaults
     this.options = { ...Range.defaults, ...options };
+
+    // Preserve the authored track progress
     this._originalProgress = el.style.getPropertyValue('--range-progress');
+
+    // Preserve the authored progress priority
     this._originalPriority = el.style.getPropertyPriority('--range-progress');
+
+    // Preserve the authored accessible value
     this._originalValueText = el.getAttribute('aria-valuetext');
-    if (!el.closest('.range-interval') && (this.options.showInput || el.hasAttribute('data-range-inputs'))) this._createNumberField();
+    // Add an optional editable numeric field for a single slider
+    if (!el.closest('.range-interval') && (this.options.showInput || el.hasAttribute('data-range-inputs'))) {
+      // Build the numeric control wrapper
+      this._createNumberField();
+    }
+
+    // Create the decorative value label
     this.thumb = document.createElement('span');
+
+    // Apply value indicator styling
     this.thumb.className = 'thumb';
+
+    // Keep the native input as the accessible value source
     this.thumb.setAttribute('aria-hidden', 'true');
+
+    // Create the plain-text value container
     this.value = document.createElement('span');
+
+    // Apply value text styling
     this.value.className = 'value';
+
+    // Place the text inside the indicator
     this.thumb.append(this.value);
+
+    // Create the local tick container
     this._ticks = document.createElement('span');
+
+    // Apply tick styling
     this._ticks.className = 'range-ticks';
+
+    // Keep decorative ticks out of accessibility navigation
     this._ticks.setAttribute('aria-hidden', 'true');
+
+    // Retain labels and ticks beside the native input
     el.after(this.thumb, this._ticks);
+
+    // Update feedback while editing
     el.addEventListener('input', this._handleInput);
+
+    // Update committed values
     el.addEventListener('change', this._handleInput);
+
+    // Show feedback during pointer interaction
     el.addEventListener('pointerdown', this._handleDown);
+
+    // Show keyboard feedback on focus
     el.addEventListener('focus', this._handleFocus);
+
+    // Dismiss feedback when focus leaves
     el.addEventListener('blur', this._handleBlur);
+
+    // Finish drags even outside the native input
     document.addEventListener('pointerup', this._handleUp);
+
+    // Handle interrupted pointer interactions
     document.addEventListener('pointercancel', this._handleUp);
+
+    // Release interaction when the window loses focus
     window.addEventListener('blur', this._handleBlur);
+
+    // Refresh geometry when the viewport changes
     window.addEventListener('resize', this.update);
+
+    // Follow scrolling ancestors of active toolbar labels
+    window.addEventListener('scroll', this._handleScroll, true);
+
+    // Remember the owning native form
     this._form = el.form;
+
+    // Follow native form resets
     this._form?.addEventListener('reset', this._handleReset);
-    this._attributes = new MutationObserver(() => { this._buildTicks(); this.update(); });
+    // Rebuild ticks and feedback when native attributes change
+    this._attributes = new MutationObserver(() => {
+      // Rebuild ticks for the new bounds or step
+      this._buildTicks();
+
+      // Refresh the value label and progress
+      this.update();
+    });
+
+    // Observe range bounds and presentation attributes
     this._attributes.observe(el, {
       attributes: true, attributeFilter: ['min', 'max', 'step', 'value', 'disabled', 'dir', 'data-ticks', 'data-value-label']
     });
+
+    // Follow control and container size changes when supported
     if (typeof ResizeObserver !== 'undefined') {
+
+      // Create a geometry observer
       this._resize = new ResizeObserver(this.update);
+
+      // Watch the native input size
       this._resize.observe(el);
-      if (el.parentElement) this._resize.observe(el.parentElement);
+      // Observe the containing field when mounted
+      if (el.parentElement) {
+        // Follow container resizing
+        this._resize.observe(el.parentElement);
+      }
+
+      // Find the scrolling toolbar that can reposition a fixed-width slider
+      const toolbar = el.closest('.toolbar:not(.fixed-action-btn)');
+
+      // Follow toolbar layout changes even when the native slider size stays fixed
+      if (toolbar) {
+        // Keep floating feedback aligned during responsive toolbar resizing
+        this._resize.observe(toolbar);
+      }
     }
+
+    // Build the initial tick marks
     this._buildTicks();
+
+    // Synchronize the initial value and geometry
     this.update();
   }
   static get defaults(): RangeOptions { return { ..._defaults }; }
@@ -167,49 +260,166 @@ export class Range extends Component<RangeOptions> {
   }
   /** Refresh after assigning input.value programmatically or changing layout/direction. */
   update = () => {
-    if (this._disposed) return;
-    const { min, max } = this._bounds();
-    const ratio = max > min ? Math.min(1, Math.max(0, (this.el.valueAsNumber - min) / (max - min))) : 0;
-    const rect = this.el.getBoundingClientRect();
-    const styles = getComputedStyle(this.el);
-    const handle = parseFloat(styles.getPropertyValue('--range-handle-size')) || 20;
-    const travel = Math.max(0, rect.width - handle);
-    const rtl = styles.direction === 'rtl';
-    const distance = handle / 2 + ratio * travel;
-    this.el.style.setProperty('--range-progress', `${distance}px`);
-    this.value.textContent = this.options.formatValue ? this.options.formatValue(this.el.valueAsNumber) : this.el.value;
-    if (this.options.formatValue) this.el.setAttribute('aria-valuetext', this.value.textContent);
-    const parent = this.thumb.offsetParent as HTMLElement | null;
-    const origin = parent?.getBoundingClientRect();
-    const left = rect.left - (origin?.left || 0) + (parent?.scrollLeft || 0) - (parent?.clientLeft || 0);
-    const top = rect.top - (origin?.top || 0) + (parent?.scrollTop || 0) - (parent?.clientTop || 0);
-    // Keep formatted labels within the control at either endpoint.
-    this.thumb.style.maxWidth = `${rect.width}px`;
-    const labelWidth = this.thumb.offsetWidth;
-    const center = left + (rtl ? rect.width - distance : distance);
-    const labelCenter = Math.max(left + labelWidth / 2, Math.min(left + rect.width - labelWidth / 2, center));
-    this.thumb.style.left = `${labelCenter}px`;
-    this.thumb.style.setProperty('--range-label-arrow', `${center - labelCenter + labelWidth / 2}px`);
-    this.thumb.style.top = `${top + rect.height / 2 - handle / 2 - 12}px`;
-    this._ticks.style.left = `${left}px`;
-    this._ticks.style.top = `${top + rect.height / 2 - 2}px`;
-    this._ticks.style.width = `${rect.width}px`;
-    this._ticks.classList.toggle('is-disabled', this.el.disabled);
-    Array.from(this._ticks.children).forEach((tick: HTMLElement, index) => {
-      const tickRatio = (this._tickValues[index] - min) / (max - min);
-      const position = handle / 2 + tickRatio * travel;
-      tick.style.left = `${rtl ? rect.width - position : position}px`;
-      tick.style.visibility = Math.abs(position - distance) < handle / 2 ? 'hidden' : '';
-      tick.classList.toggle('is-active', this._tickValues[index] <= this.el.valueAsNumber);
-    });
-    if (this.el.disabled || !this._showValue()) this.thumb.classList.remove('active');
-    if (this.el.disabled) { this._pointerDown = false; this.el.classList.remove('active'); }
-    if (this._numberField) {
-      this._numberField.min = String(min);
-      this._numberField.max = String(max);
-      this._numberField.step = this.el.step || '1';
-      this._numberField.disabled = this.el.matches(':disabled');
-      if (!this._editingNumber) updateRangeReadout(this._numberField, formatRangeNumber(this.el));
+    // Ignore delayed work after disposal
+    if (!this._disposed) {
+      // Read the native numeric bounds
+      const { min, max } = this._bounds();
+
+      // Normalize the current value into the available interval
+      const ratio = max > min ? Math.min(1, Math.max(0, (this.el.valueAsNumber - min) / (max - min))) : 0;
+
+      // Read the current input position in the viewport
+      const rect = this.el.getBoundingClientRect();
+
+      // Read the current theme and text direction
+      const styles = getComputedStyle(this.el);
+
+      // Read the native thumb size from the theme
+      const handle = parseFloat(styles.getPropertyValue('--range-handle-size')) || 20;
+
+      // Reserve half a native thumb at each endpoint
+      const travel = Math.max(0, rect.width - handle);
+
+      // Read right-to-left positioning
+      const rtl = styles.direction === 'rtl';
+
+      // Locate the native thumb along the track
+      const distance = handle / 2 + ratio * travel;
+
+      // Update the filled track
+      this.el.style.setProperty('--range-progress', `${distance}px`);
+
+      // Format the visible value as plain text
+      this.value.textContent = this.options.formatValue ? this.options.formatValue(this.el.valueAsNumber) : this.el.value;
+
+      // Keep accessible formatting synchronized
+      if (this.options.formatValue) {
+        // Expose the same formatted value to assistive technology
+        this.el.setAttribute('aria-valuetext', this.value.textContent);
+      }
+
+      // Keep tick coordinates relative to their local container, even for floating labels
+      const parent = this._ticks.offsetParent as HTMLElement | null;
+
+      // Read the track container's viewport origin
+      const origin = parent?.getBoundingClientRect();
+
+      // Convert the input's horizontal position to local track coordinates
+      const left = rect.left - (origin?.left || 0) + (parent?.scrollLeft || 0) - (parent?.clientLeft || 0);
+
+      // Convert the input's vertical position to local track coordinates
+      const top = rect.top - (origin?.top || 0) + (parent?.scrollTop || 0) - (parent?.clientTop || 0);
+
+      // Identify labels positioned in the browser's top layer
+      const floating = this.thumb.hasAttribute('popover');
+
+      // Use viewport coordinates only for the floating label
+      const labelLeft = floating ? rect.left : left;
+
+      // Use the matching vertical coordinate space
+      const labelTop = floating ? rect.top : top;
+
+      // Keep formatted labels within the control at either endpoint
+      this.thumb.style.maxWidth = `${rect.width}px`;
+
+      // Measure the visible value label
+      const labelWidth = this.thumb.offsetWidth;
+
+      // Locate the physical native thumb center
+      const center = labelLeft + (rtl ? rect.width - distance : distance);
+
+      // Keep the value text inside the input's horizontal extent
+      const labelCenter = Math.max(labelLeft + labelWidth / 2, Math.min(labelLeft + rect.width - labelWidth / 2, center));
+
+      // Align the value label with the native thumb
+      this.thumb.style.left = `${labelCenter}px`;
+
+      // Keep the label arrow pointing at the thumb near either endpoint
+      this.thumb.style.setProperty('--range-label-arrow', `${center - labelCenter + labelWidth / 2}px`);
+
+      // Place the label above the native thumb
+      this.thumb.style.top = `${labelTop + rect.height / 2 - handle / 2 - 12}px`;
+
+      // Anchor the local ticks beside the input
+      this._ticks.style.left = `${left}px`;
+
+      // Center the ticks vertically on the native track
+      this._ticks.style.top = `${top + rect.height / 2 - 2}px`;
+
+      // Match the tick container to the input width
+      this._ticks.style.width = `${rect.width}px`;
+
+      // Reflect disabled tick styling
+      this._ticks.classList.toggle('is-disabled', this.el.disabled);
+
+      // Update each tick's position and active state
+      Array.from(this._ticks.children).forEach((tick: HTMLElement, index) => {
+        // Normalize this tick's value
+        const tickRatio = (this._tickValues[index] - min) / (max - min);
+
+        // Locate this tick along the native track
+        const position = handle / 2 + tickRatio * travel;
+
+        // Respect the input's text direction
+        tick.style.left = `${rtl ? rect.width - position : position}px`;
+
+        // Hide tick marks under the native thumb
+        tick.style.visibility = Math.abs(position - distance) < handle / 2 ? 'hidden' : '';
+
+        // Highlight ticks within the filled portion
+        tick.classList.toggle('is-active', this._tickValues[index] <= this.el.valueAsNumber);
+      });
+
+      // Hide indicators disabled by state or configuration
+      if (this.el.disabled || !this._showValue()) {
+        // Release the top layer as well as visible styling
+        this._hideIndicator();
+      }
+
+      // Stop dragging a disabled native input
+      if (this.el.disabled) {
+        // Clear pointer tracking
+        this._pointerDown = false;
+
+        // Remove active native-thumb styling
+        this.el.classList.remove('active');
+      }
+
+      // Hide a floating label when its thumb scrolls outside the toolbar
+      if (floating && this.thumb.classList.contains('active')) {
+        // Read the toolbar's visible clipping boundary
+        const toolbar = this.el.closest('.toolbar:not(.fixed-action-btn)')?.getBoundingClientRect();
+
+        // Locate the native track's vertical center
+        const centerY = rect.top + rect.height / 2;
+
+        // Avoid leaving an orphaned label over unrelated toolbar controls
+        if (toolbar && (center < toolbar.left || center > toolbar.right || centerY < toolbar.top || centerY > toolbar.bottom)) {
+          // Dismiss feedback for a fully scrolled-out thumb
+          this._hideIndicator();
+        }
+      }
+
+      // Synchronize the optional numeric field
+      if (this._numberField) {
+        // Copy the lower bound
+        this._numberField.min = String(min);
+
+        // Copy the upper bound
+        this._numberField.max = String(max);
+
+        // Copy native stepping behavior
+        this._numberField.step = this.el.step || '1';
+
+        // Preserve inherited disabled state
+        this._numberField.disabled = this.el.matches(':disabled');
+
+        // Keep in-progress numeric edits intact
+        if (!this._editingNumber) {
+          // Synchronize the committed numeric readout
+          updateRangeReadout(this._numberField, formatRangeNumber(this.el));
+        }
+      }
     }
   };
   private _createNumberField() {
@@ -248,8 +458,57 @@ export class Range extends Component<RangeOptions> {
     return !this.el.closest('.range-control') && this.options.showValue && this.el.dataset.valueLabel !== 'false';
   }
   private _activate() {
-    if (!this.el.disabled && this._showValue()) this.thumb.classList.add('active');
+    // Display feedback only for enabled fields that allow value labels
+    if (!this.el.disabled && this._showValue() && this.thumb.isConnected) {
+      // Remember whether opening the label changes its coordinate space
+      let opened = false;
+
+      // Escape toolbar overflow without moving the label out of its theme scope
+      if ((this.thumb.hasAttribute('popover') || this.el.closest('.toolbar:not(.fixed-action-btn)')) && typeof this.thumb.showPopover === 'function') {
+        // Keep the decorative label independent of menus and dialog dismissal
+        this.thumb.setAttribute('popover', 'manual');
+
+        // Open a previously closed top-layer label
+        if (!this.thumb.matches(':popover-open')) {
+          // Promote the existing label without changing native input focus
+          this.thumb.showPopover();
+
+          // Re-measure after the label becomes visible
+          opened = true;
+        }
+      }
+
+      // Show the value indicator
+      this.thumb.classList.add('active');
+
+      // Recompute geometry after promotion to the top layer
+      if (opened) {
+        // Anchor the floating label to the current native thumb
+        this.update();
+      }
+    }
   }
+
+  /** Close visible feedback and release any top-layer entry. */
+  private _hideIndicator() {
+    // Remove the value indicator's visible state
+    this.thumb.classList.remove('active');
+
+    // Close only an active native popover
+    if (this.thumb.hasAttribute('popover') && this.thumb.matches(':popover-open')) {
+      // Release the browser's top-layer entry
+      this.thumb.hidePopover();
+    }
+  }
+
+  /** Follow page scrolling and horizontal toolbar scrolling while open. */
+  private _handleScroll = () => {
+    // Avoid re-measuring inactive and ordinary inline labels
+    if (this.thumb.hasAttribute('popover') && this.thumb.classList.contains('active')) {
+      // Keep the value label aligned with its native slider
+      this.update();
+    }
+  };
   private _handleInput = () => { this.update(); if (document.activeElement === this.el || this._pointerDown) this._activate(); };
   private _handleDown = () => {
     if (this.el.disabled) return;
@@ -258,48 +517,138 @@ export class Range extends Component<RangeOptions> {
     this.update(); this._activate();
   };
   private _handleUp = () => {
+    // Stop pointer tracking
     this._pointerDown = false;
+
+    // Remove pointer-active thumb styling
     this.el.classList.remove('active');
-    if (!this.el.matches(':focus-visible')) this.thumb.classList.remove('active');
+
+    // Retain feedback only for keyboard-visible focus
+    if (!this.el.matches(':focus-visible')) {
+      // Release pointer-only feedback
+      this._hideIndicator();
+    }
   };
   private _handleFocus = () => { this.update(); if (this.el.matches(':focus-visible')) this._activate(); };
-  private _handleBlur = () => { this._pointerDown = false; this.el.classList.remove('active'); this.thumb.classList.remove('active'); };
+  private _handleBlur = () => {
+    // Stop pointer tracking when focus or the window is lost
+    this._pointerDown = false;
+
+    // Remove active native-thumb styling
+    this.el.classList.remove('active');
+
+    // Close both inline and top-layer value indicators
+    this._hideIndicator();
+  };
   private _handleReset = () => {
     clearTimeout(this._resetTimer);
     this._resetTimer = setTimeout(this.update, 0);
   };
   destroy() {
+
+    // Stop delayed updates after disposal
     this._disposed = true;
+
+    // Cancel a pending native reset update
     clearTimeout(this._resetTimer);
+
+    // Release live input feedback
     this.el.removeEventListener('input', this._handleInput);
+
+    // Release committed-value feedback
     this.el.removeEventListener('change', this._handleInput);
+
+    // Release pointer activation
     this.el.removeEventListener('pointerdown', this._handleDown);
+
+    // Release keyboard activation
     this.el.removeEventListener('focus', this._handleFocus);
+
+    // Release focus dismissal
     this.el.removeEventListener('blur', this._handleBlur);
+
+    // Release global pointer completion
     document.removeEventListener('pointerup', this._handleUp);
+
+    // Release pointer cancellation
     document.removeEventListener('pointercancel', this._handleUp);
+
+    // Release window focus handling
     window.removeEventListener('blur', this._handleBlur);
+
+    // Release viewport geometry updates
     window.removeEventListener('resize', this.update);
+
+    // Release captured ancestor scroll events
+    window.removeEventListener('scroll', this._handleScroll, true);
+
+    // Release native form reset handling
     this._form?.removeEventListener('reset', this._handleReset);
+
+    // Disconnect geometry observation
     this._resize?.disconnect();
+
+    // Disconnect native attribute observation
     this._attributes.disconnect();
-    this.thumb.remove(); this._ticks.remove();
+
+    // Release any active top-layer value indicator
+    this._hideIndicator();
+
+    // Remove the generated value label
+    this.thumb.remove();
+
+    // Remove generated tick marks
+    this._ticks.remove();
+
+    // Restore the native input from optional number controls
     if (this._control) {
+
+      // Release numeric readout state
       clearRangeReadout(this._numberField);
+
+      // Release numeric live editing
       this._numberField.removeEventListener('input', this._handleNumber);
+
+      // Release numeric commit handling
       this._numberField.removeEventListener('change', this._handleNumber);
+
+      // Release numeric blur handling
       this._numberField.removeEventListener('blur', this._handleNumberBlur);
+
+      // Restore the original native input position
       this._control.replaceWith(this.el);
+
+      // Release the generated control reference
       this._control = undefined;
+
+      // Release the generated numeric field reference
       this._numberField = undefined;
     }
+
+    // Remove interaction styling
     this.el.classList.remove('active');
-    if (this._originalProgress) this.el.style.setProperty('--range-progress', this._originalProgress, this._originalPriority);
-    else this.el.style.removeProperty('--range-progress');
-    if (this.options.formatValue) {
-      if (this._originalValueText === null) this.el.removeAttribute('aria-valuetext');
-      else this.el.setAttribute('aria-valuetext', this._originalValueText);
+    // Restore the authored track progress
+    if (this._originalProgress) {
+      // Restore the original value and priority
+      this.el.style.setProperty('--range-progress', this._originalProgress, this._originalPriority);
+    } else {
+      // Remove generated track progress
+      this.el.style.removeProperty('--range-progress');
     }
+
+    // Restore an authored accessible value after custom formatting
+    if (this.options.formatValue) {
+      // Restore a present or originally absent accessible value
+      if (this._originalValueText === null) {
+        // Remove generated accessible formatting
+        this.el.removeAttribute('aria-valuetext');
+      } else {
+        // Restore the authored accessible value
+        this.el.setAttribute('aria-valuetext', this._originalValueText);
+      }
+    }
+
+    // Release the public range instance
     this.el['M_Range'] = undefined;
   }
   /** Initialize uninitialized ranges currently in the document. */
