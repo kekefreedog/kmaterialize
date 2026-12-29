@@ -1,0 +1,38 @@
+name: Check npm token
+
+# Run independently from Actions or as the first job of a release.
+on:
+    workflow_dispatch: {}
+    workflow_call:
+        secrets:
+            NPM_TOKEN:
+                required: true
+
+permissions: {}
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        timeout-minutes: 3
+        steps:
+            - name: Setup Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: '22'
+                  registry-url: 'https://registry.npmjs.org'
+
+            - name: Verify npm authentication
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+              run: |
+                  if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+                    echo "::error::NPM_TOKEN is missing. Set it in the repository's Actions secrets."
+                    exit 1
+                  fi
+
+                  if ! npm whoami --registry=https://registry.npmjs.org/ --fetch-retries=1 > /dev/null; then
+                    echo "::error::npm authentication failed. Check registry availability and whether NPM_TOKEN has expired or been revoked."
+                    exit 1
+                  fi
+
+                  echo "npm accepted NPM_TOKEN."
