@@ -21,7 +21,7 @@ describe("Range labels in toolbars", () => {
         fixture = document.createElement("div");
 
         // Keep the label visibly inside the browser viewport while testing ancestor clipping
-        fixture.style.cssText = "margin:80px 20px; width:300px; overflow:hidden; transform:translateX(5px)";
+        fixture.style.cssText = "position:fixed; top:80px; left:20px; width:300px; overflow:hidden; transform:translateX(5px)";
 
         // Provide a slider, text labels and content that requires horizontal scrolling
         fixture.innerHTML = '<div class="toolbar" style="width:280px; --md-sys-color-primary:rgb(10, 80, 130); --md-sys-color-on-primary:rgb(255, 255, 255)"><div class="toolbar-group"><div class="toolbar-slider"><span>−</span><p class="range-field"><input type="range" min="70" max="150" value="100" step="10" data-ticks aria-label="Zoom"></p><span>+</span></div><div style="width:500px">More actions</div></div></div>';

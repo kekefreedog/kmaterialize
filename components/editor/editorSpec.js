@@ -480,9 +480,17 @@ describe('Editor Handlebars workspace', function () {
       expect(input.scrollTop).toBe(stopped);
     });
     it('accumulates slow scrolling at the beginning of the edge zone', async function () {
+      // Start a real token drag with the animation clock under test control.
       await begin();
-      over(bounds.top + bounds.height / 2); over(bounds.bottom - 31); tick(20);
+      // Enter at the center so the next move activates downward scrolling.
+      over(bounds.top + bounds.height / 2);
+      // DragEvent uses integer coordinates. Stay at least one pixel inside the 32px zone.
+      over(Math.ceil(bounds.bottom) - 31);
+      // Give the fractional movement time to accumulate.
+      tick(20);
+      // Confirm movement without crossing the fast-scroll threshold.
       expect(input.scrollTop).toBeGreaterThan(240);
+      // Slow scrolling must remain below four pixels.
       expect(input.scrollTop).toBeLessThan(244);
     });
     it('supports gentle upward scrolling for helper drags too', async function () {

@@ -64,10 +64,14 @@ describe('Tooltip:', () => {
     });
 
     it('should place tooltips on the bottom within the screen bounds', (done) => {
+      // Locate the long tooltip's trigger in the scrolling fixture.
       const tooltippedBtn = document.querySelector('#test1');
+      // Leave space below the trigger regardless of previous specs and their scroll positions.
+      tooltippedBtn.scrollIntoView({ block: 'start', behavior: 'instant' });
+      // Measure the actual tooltip after hovering over its trigger.
       const tooltip = M.Tooltip.getInstance(tooltippedBtn).tooltipEl;
+      // Open the tooltip after positioning the fixture.
       mouseenter(tooltippedBtn);
-      // tooltippedBtn.trigger('mouseenter');
       setTimeout(() => {
         const tooltipRect = tooltip.getBoundingClientRect();
         const tooltippedBtnRect = tooltippedBtn.getBoundingClientRect();
