@@ -27,7 +27,9 @@
   }
 
   &.focus > .ts-control {
-    border-bottom: 2px solid var(--input-color) !important;
+    /// Draw the second pixel inside the control to keep wrapped values stationary.
+    border-bottom-color: var(--input-color) !important;
+    box-shadow: inset 0 -1px 0 var(--input-color) !important;
   }
 
   .ts-control {
@@ -175,8 +177,10 @@
   color: var(--input-color);
 }
 
-// Outlined fields use the same two states; only the floating position changes
-// so the small label cuts a notch through the outline like a text input.
+/// Anchor the outline to the parent in grid layouts and ordinary block flow.
+.input-field.outlined > select.tomselected + .ts-wrapper {
+  margin-top: 0;
+}
 .input-field.outlined > .ts-wrapper.single > .ts-control,
 .input-field.outlined > .ts-wrapper.multi > .ts-control {
   padding: 0 0 0 15px !important;
@@ -186,14 +190,16 @@
 }
 
 .input-field.outlined > .ts-wrapper.focus > .ts-control {
-  border: 2px solid var(--input-color) !important;
+  border-color: var(--input-color) !important;
+  box-shadow: inset 0 0 0 1px var(--input-color) !important;
 }
 
 .input-field.outlined > select.tomselected[placeholder]:not([placeholder=""]) + .ts-wrapper + label,
 .input-field.outlined > select.tomselected:has(> option[value=""]:checked:not(:empty)) + .ts-wrapper + label,
 .input-field.outlined > select.tomselected + .ts-wrapper.has-items + label,
 .input-field.outlined > select.tomselected + .ts-wrapper.focus + label {
-  top: -8px !important;
+  /// Center the 12px scaled label on the top edge of the control.
+  top: -6px !important;
   left: 12px !important;
   padding: 0 4px !important;
   line-height: 16px !important;
@@ -340,4 +346,89 @@ div.suffix.suffix-tomselect {
       outline-offset: -3px;
     }
   }
+}
+
+/// Compact fields keep the same floating label and focus states.
+.input-field > select.tomselected[data-select-compact] + .ts-wrapper {
+  margin-top: 0;
+
+  > .ts-control {
+    min-height: 40px;
+    height: 40px;
+    font-size: 14px;
+  }
+
+  &.multi:has(.item) > .ts-control {
+    height: auto;
+  }
+
+  &:not(.has-items, .focus) + label {
+    line-height: 20px !important;
+  }
+}
+
+/// Reserve space for the caret once, independently of the selected value's length.
+.input-field > select.tomselected:is([data-select-overflow], [data-select-compact]) + .ts-wrapper.single {
+  > .ts-control {
+    padding-right: var(--select-caret-space, 44px) !important;
+    flex-wrap: nowrap;
+
+    > input {
+      min-width: 0;
+    }
+
+    > .item {
+      min-width: 0;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  &.disabled > .ts-control {
+    padding-right: 12px !important;
+
+    &::after {
+      display: none;
+    }
+  }
+}
+
+/// Keep a single-line selection from covering a live query.
+.input-field > select.tomselected:is([data-select-overflow], [data-select-compact]):not([data-select-overflow="wrap"])
+  + .ts-wrapper.single > .ts-control:has(> input[placeholder]:not(:placeholder-shown)) > .item {
+  display: none;
+}
+
+.input-field > select.tomselected[data-select-overflow="wrap"] + .ts-wrapper.single > .ts-control {
+  /// Overlap search and selection so opening the menu never changes the line breaks.
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /// Align the search caret with the first line and center short values in the field.
+  align-items: first baseline;
+  align-content: center;
+  height: auto;
+  padding-block: 8px !important;
+
+  > :is(.item, input) {
+    grid-area: 1 / 1;
+  }
+
+  /// Keep measuring the selected text while the user types a replacement.
+  &:has(> input[placeholder]:not(:placeholder-shown)) > .item {
+    visibility: hidden;
+  }
+
+  > .item {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
+}
+
+.input-field > select.tomselected[data-select-overflow="scroll"] + .ts-wrapper.single > .ts-control > .item {
+  overflow-x: auto;
+  text-overflow: clip;
+  scrollbar-width: thin;
 }

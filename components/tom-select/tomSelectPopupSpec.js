@@ -95,6 +95,77 @@ describe('TomSelectField popup menus', function(){
 
     });
 
+    // Exercise wrapped values through the real optional peer.
+    it('keeps wrapped selection height stable while opening and searching', async function(){
+
+        // Provide a long selection and an outlined label.
+        fixture.innerHTML = '<div class="input-field outlined"><select id="wrapped" class="tomselected" data-select-overflow="wrap"><option selected>Final lighting review for the mountain pass at sunrise in winter</option><option>Forest road</option></select><label for="wrapped">Project</label></div>';
+
+        // Enhance the single select.
+        field = M.TomSelectField.init(fixture.querySelector('select'));
+
+        // Wait for the control to render.
+        await field.ready;
+
+        // Measure the selected value before opening.
+        const control = field.tomSelect.control;
+
+        // Retain the initial height.
+        const height = control.offsetHeight;
+
+        // Require a multi-line selection.
+        expect(height).toBeGreaterThan(56);
+
+        // Locate the animated floating label.
+        const caption = fixture.querySelector('label');
+
+        // Wait for the initial floating transition before checking alignment.
+        await Promise.all(caption.getAnimations().map(animation => animation.finished));
+
+        // Measure the settled label against the outline.
+        const label = caption.getBoundingClientRect();
+
+        // Place the label center on the upper edge.
+        expect(Math.abs(label.top + label.height / 2 - control.getBoundingClientRect().top)).toBeLessThan(1);
+
+        // Open the dropdown.
+        field.tomSelect.open();
+
+        // Wait for Tom Select to reveal its search input on focus.
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        // Measure the first line of the wrapped selection.
+        const selection = document.createRange();
+
+        // Restrict the measurement to the actual selected text.
+        selection.selectNodeContents(control.querySelector('.item'));
+
+        // Use the first rendered line as the search baseline.
+        const first = selection.getClientRects()[0];
+
+        // Locate the input that draws the caret.
+        const input = field.tomSelect.control_input.getBoundingClientRect();
+
+        // Keep the caret on the first line even when the value spans several rows.
+        expect(Math.abs(input.top + input.height / 2 - first.top - first.height / 2)).toBeLessThan(2);
+
+        // Keep the focused outline inside the same bounds.
+        expect(control.offsetHeight).toBe(height);
+
+        // Display a replacement query.
+        field.tomSelect.control_input.value = 'Forest';
+
+        // Trigger the same local filtering as a keyboard search.
+        field.tomSelect.control_input.dispatchEvent(new Event('input', {bubbles: true}));
+
+        // Finish the query before a focus change can reopen this menu.
+        expect(field.tomSelect.activeOption?.textContent).toBe('Forest road');
+
+        // Preserve the original space while the selection is hidden.
+        expect(control.offsetHeight).toBe(height);
+
+    });
+
     // Require the final menu item to escape clipping and remain selectable.
     it('exposes the last option outside clipped popup content', async function(){
 

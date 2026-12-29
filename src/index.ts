@@ -10,6 +10,12 @@ export type { CodeCardOptions } from '../components/code-card/code-card';
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { Autocomplete, AutocompleteOptions } from '../components/search/autocomplete';
 import { Popup } from '../components/popup/popup';
+export { ImageViewer } from '../components/image-viewer/image-viewer';
+export type {
+  ImageViewerContext,
+  ImageViewerItem,
+  ImageViewerOptions
+} from '../components/image-viewer/image-viewer';
 import { Loading, LoadingOptions } from '../components/loading/loading';
 import { Alert, AlertOptions } from '../components/alert/alert';
 import { Gantt, GanttOptions } from '../components/gantt/gantt';
@@ -54,6 +60,7 @@ import { Utils } from './utils';
 import { Component } from './component';
 /* eslint-enable @typescript-eslint/no-unused-vars */
 
+export type { FloatingPopupOptions, PopupBounds } from '../components/popup/popup-floating';
 export type { PopupOptions, PopupResult } from '../components/popup/popup';
 export type { ToastOptions } from '../components/snackbar/toasts';
 

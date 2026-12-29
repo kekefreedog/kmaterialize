@@ -3998,6 +3998,153 @@ var M = (function (exports) {
         }
     }
 
+    /**
+     * Pointer and keyboard controls for the non-modal Popup variant.
+     * @package kmaterialize
+     */
+    /** Apply pointer deltas and arrow keys to the same pair of dimensions. */
+    function bindHandle(handle, signal, origin, apply) {
+        // Keep the pointer offset relative to the original position or size
+        let offset;
+        // Capture a drag without interrupting an editor selection
+        handle.addEventListener('pointerdown', (event) => {
+            // Leave secondary touches and context menus alone
+            if (event.isPrimary && event.button === 0) {
+                // Preserve focus in the document under the popup
+                event.preventDefault();
+                // Follow the pointer outside the original target
+                handle.setPointerCapture(event.pointerId);
+                // Measure once at the beginning of the drag
+                const [x, y] = origin();
+                // Preserve the grab point
+                offset = [event.clientX - x, event.clientY - y];
+            }
+        }, { signal });
+        // Ignore unrelated pointers and hover
+        handle.addEventListener('pointermove', (event) => {
+            // Require ownership of this pointer
+            if (offset && handle.hasPointerCapture(event.pointerId)) {
+                // Move or resize by the captured distance
+                apply(event.clientX - offset[0], event.clientY - offset[1]);
+            }
+        }, { signal });
+        // End the gesture on release or cancellation
+        handle.addEventListener('lostpointercapture', () => { offset = undefined; }, { signal });
+        // Keep the controls usable without a pointer
+        handle.addEventListener('keydown', (event) => {
+            // Use smaller steps with Shift for precise placement
+            const step = event.shiftKey ? 1 : 16;
+            // Share the same axis conventions for both handles
+            const delta = new Map([
+                ['ArrowUp', [0, -step]], ['ArrowDown', [0, step]],
+                ['ArrowLeft', [-step, 0]], ['ArrowRight', [step, 0]]
+            ]).get(event.key);
+            // Keep unrelated shortcuts available
+            if (delta && !event.altKey && !event.ctrlKey && !event.metaKey) {
+                // Avoid scrolling the document
+                event.preventDefault();
+                // Read the latest applied position
+                const [x, y] = origin();
+                // Apply one directional step
+                apply(x + delta[0], y + delta[1]);
+            }
+        }, { signal });
+    }
+    /** Mount SweetAlert's toast as a non-modal, viewport-bounded dialog. */
+    function bindFloatingPopup(popup, options, signal) {
+        // The host controls the toast width and viewport position
+        const host = popup.parentElement;
+        // Resolve the native SweetAlert controls
+        const title = popup.querySelector('.swal2-title');
+        // Capture just this dialog's close button
+        const close = popup.querySelector('.swal2-close');
+        // Use an accessible non-modal dialog in place of the passive toast role
+        popup.setAttribute('role', 'dialog');
+        // Name the dialog independently of SweetAlert's toast configuration
+        popup.setAttribute('aria-labelledby', title.id);
+        // Release the toast's automatic live announcements
+        popup.removeAttribute('aria-live');
+        // Keep the working area interactive
+        popup.setAttribute('aria-modal', 'false');
+        // Use the top layer where available without automatic light dismissal
+        host.popover = 'manual';
+        // Fall back to the fixed container on older browsers
+        host.showPopover?.();
+        // Keep a copy independent of the caller's saved preferences
+        const box = {
+            x: options.bounds?.x ?? 16,
+            y: options.bounds?.y ?? 80,
+            width: options.bounds?.width ?? 360,
+            height: options.bounds?.height ?? Math.min(440, window.innerHeight * 0.55)
+        };
+        // Keep the complete card reachable, including on narrow viewports
+        const render = () => {
+            // Reserve room on every edge
+            const width = Math.max(1, window.innerWidth - 16);
+            // Account for a short landscape viewport
+            const height = Math.max(1, window.innerHeight - 16);
+            // Keep the title and resize button usable at small sizes
+            box.width = Math.min(width, Math.max(240, box.width));
+            // Reserve space below the header for content
+            box.height = Math.min(height, Math.max(140, box.height));
+            // Bound the left edge after a resize
+            box.x = Math.max(8, Math.min(box.x, width + 8 - box.width));
+            // Bound the top edge after a resize
+            box.y = Math.max(8, Math.min(box.y, height + 8 - box.height));
+            // Position the host without changing the scrollable body
+            Object.assign(host.style, {
+                left: box.x + 'px',
+                top: box.y + 'px',
+                width: box.width + 'px',
+                height: box.height + 'px'
+            });
+            // Let the caller remember dimensions without persistent library storage
+            options.onBoundsChange?.({ ...box });
+        };
+        // Enable independent position and size controls
+        if (options.draggable !== false) {
+            // Expose the move control to keyboard users
+            title.tabIndex = 0;
+            // Explain the available gestures
+            title.title = 'Drag or use arrow keys to move';
+            // Reposition from the heading
+            bindHandle(title, signal, () => [box.x, box.y], (x, y) => {
+                // Update both axes
+                Object.assign(box, { x, y });
+                // Clamp and publish the position
+                render();
+            });
+        }
+        // Resolve the optional resize grip
+        const corner = popup.querySelector('.popup-resize');
+        // Preserve the top left corner when enlarging the dialog
+        if (corner) {
+            // Resize the body independently of the underlying document
+            bindHandle(corner, signal, () => [box.width, box.height], (width, height) => {
+                // Stop at the right and bottom edges
+                box.width = Math.min(width, window.innerWidth - box.x - 8);
+                // Keep the grip in view
+                box.height = Math.min(height, window.innerHeight - box.y - 8);
+                // Refresh the visible dimensions
+                render();
+            });
+        }
+        // Support Escape without taking over other keyboard interaction
+        document.addEventListener('keydown', (event) => {
+            // Respect editors and other controls that consume Escape
+            if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented && popup.isConnected) {
+                // Dismiss only the current floating window
+                close.click();
+            }
+        }, { signal });
+        // Adapt to orientation and browser size changes
+        window.addEventListener('resize', render, { signal });
+        // Bind cancellation to this popup alone
+        options.signal?.addEventListener('abort', () => close.click(), { once: true, signal });
+        // Position the card before its first paint
+        render();
+    }
+
     /** Internal runner; Popup.steps supplies the themed dialog and optional peer. */
     async function runPopupSteps(swal, options, fire) {
         if (!options.steps?.length || options.steps.some(step => typeof step.run !== 'function')) {
@@ -4285,6 +4432,101 @@ var M = (function (exports) {
              */
             return result;
         }
+        /**
+         * Open a non-modal, draggable SweetAlert2 card without locking the page.
+         * @param options Content, viewport bounds and optional lifetime.
+         * @returns A promise that settles on dismissal or replacement.
+         */
+        static async floating(options) {
+            // Skip retired views before loading the optional peer
+            if (!options.signal?.aborted) {
+                // Keep plain text out of the HTML parser
+                const content = typeof options.content === 'string'
+                    ? document.createElement('div')
+                    : options.content;
+                // Preserve the supplied text literally
+                if (typeof options.content === 'string') {
+                    // Use the same DOM path for text and live content
+                    content.textContent = options.content;
+                }
+                // Remember the original insertion point for a live element
+                const marker = document.createComment('popup-content');
+                // Keep the element in its current view until the peer is ready
+                content.before(marker);
+                // Scope all interaction to this instance
+                const lifetime = new AbortController();
+                // Keep focus on the trigger when interacting outside the card
+                const trigger = document.activeElement;
+                // Restore existing content even on replacement by another SweetAlert
+                const dispose = () => {
+                    // Ignore a deferred didDestroy after the caller has already reopened the card
+                    if (!lifetime.signal.aborted) {
+                        // Release all controls and viewport listeners together
+                        lifetime.abort();
+                        // Restore the original node and its event handlers
+                        if (marker.parentNode) {
+                            // Restore a previously mounted element
+                            marker.replaceWith(content);
+                        }
+                        else {
+                            // Release a detached element from the retired SweetAlert tree
+                            content.remove();
+                        }
+                    }
+                };
+                // Cover peer import failures as well as normal popup dismissal
+                try {
+                    // Keep the standard SweetAlert close control and theme
+                    await Popup.fire({
+                        toast: true,
+                        animation: false,
+                        position: 'top-start',
+                        titleText: options.title,
+                        target: options.target ?? document.body,
+                        html: content,
+                        footer: options.resizable === false
+                            ? undefined
+                            : '<button type="button" class="popup-resize" aria-label="Resize dialog" title="Drag or use arrow keys to resize"></button>',
+                        showConfirmButton: false,
+                        showCloseButton: true,
+                        customClass: { container: 'popup-floating' },
+                        willOpen: (popup) => bindFloatingPopup(popup, options, lifetime.signal),
+                        didOpen: (popup) => {
+                            // Respect cancellation during the peer import
+                            if (popup.isConnected && options.signal?.aborted) {
+                                // Close only this instance
+                                popup.querySelector('.swal2-close').click();
+                            }
+                            else if (popup.isConnected && document.activeElement === trigger) {
+                                // Offer movement shortcuts without interrupting an active background field
+                                const handle = popup.querySelector('.swal2-title[tabindex]') ?? popup.querySelector('.swal2-close');
+                                // Keep the viewport stationary when entering the floating window
+                                handle?.focus({ preventScroll: true });
+                            }
+                            // Restore the caller's reading position once the card has a layout
+                            if (popup.isConnected && !options.signal?.aborted) {
+                                // Expose only the active dialog
+                                options.onOpen?.(popup);
+                            }
+                        },
+                        willClose: (popup) => {
+                            // Distinguish an intentional dismissal from replacement by a second dialog
+                            options.onDismiss?.();
+                            // Return focus only if the user was still in this dialog
+                            if (trigger instanceof HTMLElement && trigger.isConnected && popup.contains(document.activeElement)) {
+                                // Avoid moving a scrolled document
+                                trigger.focus({ preventScroll: true });
+                            }
+                        },
+                        didDestroy: dispose
+                    });
+                }
+                finally {
+                    // Ensure cleanup if opening failed before didDestroy was registered
+                    dispose();
+                }
+            }
+        }
         /** Run async steps in order, with progress, cancellation and failed-step retry. */
         static async steps(options) {
             const swal = await Popup._load();
@@ -4299,6 +4541,577 @@ var M = (function (exports) {
         static async close() {
             const swal = await Popup._load();
             swal.close();
+        }
+    }
+
+    /**
+     * Image zoom
+     *
+     * Keep the focal point under the pointer while using native scroll bounds.
+     * @package kmaterialize
+     */
+    /** Bind controls for a decoded image until it is replaced or closed. */
+    function bindImageZoom(popup, signal) {
+        // Resolve the visible frame and the current image
+        const frame = popup.querySelector('.image-viewer-frame');
+        // Use the original dimensions for all zoom operations
+        const image = frame.querySelector('img');
+        // Keep the fit toggle between the two zoom steps
+        const toggle = popup.querySelector('[data-frame-zoom]');
+        // Resolve both zoom directions
+        const steps = popup.querySelectorAll('[data-frame-scale]');
+        // Express zoom relative to the whole-image view
+        let scale = 1;
+        // Keep Fill responsive to orientation changes
+        let filling = false;
+        // Measure the frame independently of the current scrollbars
+        const resize = (mode, point) => {
+            // Read the available dimensions before resizing
+            const { offsetWidth: width, offsetHeight: height } = frame;
+            // Wait until the popup has layout
+            if (width && height && !signal.aborted) {
+                // Preserve the intrinsic aspect ratio
+                const horizontal = width / image.naturalWidth;
+                // Measure the vertical fit independently
+                const vertical = height / image.naturalHeight;
+                // Fit the whole image along the limiting dimension
+                const fit = Math.min(horizontal, vertical);
+                // Cover both dimensions in Fill mode
+                const cover = Math.max(horizontal, vertical) / fit;
+                // Leave space to inspect details after filling tall or narrow images
+                const maximum = Math.max(8, cover * 2);
+                // Preserve the focal point for incremental zoom
+                const bounds = frame.getBoundingClientRect();
+                // Capture the original rendered image including popup animation transforms
+                const before = image.getBoundingClientRect();
+                // Zoom around the pointer or the viewport center
+                const x = point?.clientX ?? bounds.left + bounds.width / 2;
+                // Use the same anchor vertically
+                const y = point?.clientY ?? bounds.top + bounds.height / 2;
+                // Keep manual zoom independent of Fit and Fill
+                filling = mode === 'fill' || (mode === 'resize' && filling);
+                // Use matching magnification steps for buttons and pointer gestures
+                const factor = mode === 'in' ? 1.5 : mode === 'out' ? 1 / 1.5 : 1;
+                // Keep the image at least as large as its fitted size
+                scale = filling ? cover : mode === 'fit' ? 1 : Math.max(1, Math.min(maximum, scale * factor));
+                // Leave height to the intrinsic aspect ratio
+                image.style.width = image.naturalWidth * fit * scale + 'px';
+                // Indicate when dragging is available
+                frame.classList.toggle('is-zoomed', scale > 1);
+                // Offer a single click back to full-frame view
+                toggle.textContent = scale > 1 ? 'Fit' : 'Fill';
+                // Suppress Fill when the image already matches both dimensions
+                toggle.disabled = scale === 1 && cover === 1;
+                // Reflect zoom limits in the toolbar
+                for (const button of steps) {
+                    // Disable only the direction at its limit
+                    button.disabled = button.dataset.frameScale === '1' ? scale >= maximum : scale <= 1;
+                }
+                // Align the same fractional image coordinates under the pointer
+                if ((mode === 'in' || mode === 'out') && before.width && before.height) {
+                    // Measure the new origin after scroll clamping and flex centering
+                    const after = image.getBoundingClientRect();
+                    // Compensate for popup transforms during the opening animation
+                    frame.scrollBy((after.left + (x - before.left) * after.width / before.width - x) * width / bounds.width, (after.top + (y - before.top) * after.height / before.height - y) * height / bounds.height);
+                }
+                else {
+                    // Center the cropped dimension on a mode or layout change
+                    frame.scrollTo((frame.scrollWidth - frame.clientWidth) / 2, (frame.scrollHeight - frame.clientHeight) / 2);
+                }
+            }
+        };
+        // Switch between Fit and Fill
+        toggle.addEventListener('click', () => resize(scale > 1 ? 'fit' : 'fill'), { signal });
+        // Enable both incremental buttons
+        for (const button of steps) {
+            // Zoom around the viewport center
+            button.addEventListener('click', () => resize(button.dataset.frameScale === '1' ? 'in' : 'out'), { signal });
+        }
+        // Reset to Fit regardless of the previous zoom level
+        popup.addEventListener('keydown', (event) => {
+            // Leave text entry and browser commands untouched
+            if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey &&
+                !event.defaultPrevented && !event.isComposing && !event.repeat &&
+                !event.target.closest('input, textarea, select, [contenteditable]')) {
+                // Keep the shortcut inside the active viewer
+                event.preventDefault();
+                // Always show the whole image
+                resize('fit');
+            }
+        }, { signal });
+        // Zoom toward a detail with Alt or Option and reverse with Shift
+        frame.addEventListener('click', (event) => {
+            // Leave ordinary clicks available for panning
+            if (event.altKey) {
+                // Suppress the browser's modified click action
+                event.preventDefault();
+                // Anchor this zoom at the pointer
+                resize(event.shiftKey ? 'out' : 'in', event);
+            }
+        }, { signal });
+        // Track one primary pointer with absolute coordinates
+        let drag;
+        // Accept a pen, primary mouse button or single finger
+        frame.addEventListener('pointerdown', (event) => {
+            // Reserve modified clicks for zoom
+            if (!drag && event.isPrimary && event.button === 0 && !event.altKey && scale > 1) {
+                // Remember the image point under the pointer
+                drag = { id: event.pointerId, x: frame.scrollLeft + event.clientX, y: frame.scrollTop + event.clientY };
+                // Continue panning when the pointer leaves the viewport
+                frame.setPointerCapture(event.pointerId);
+            }
+        }, { signal });
+        // Pan using the original contact
+        frame.addEventListener('pointermove', (event) => {
+            // Ignore pen hover and other contacts
+            if (drag?.id === event.pointerId && (event.buttons & 1)) {
+                // Preserve the point under the pointer
+                frame.scrollTo(drag.x - event.clientX, drag.y - event.clientY);
+            }
+        }, { signal });
+        // End the gesture on release, cancellation or loss of pointer capture
+        frame.addEventListener('lostpointercapture', (event) => {
+            // Ignore implicit capture on child elements
+            if (event.target === frame && event.pointerId === drag?.id) {
+                // Allow another drag
+                drag = undefined;
+            }
+        }, { signal });
+        // Fit immediately after decoding
+        resize('fit');
+        // Remeasure when the toolbar wraps or the viewport changes
+        const observer = new ResizeObserver(() => resize('resize'));
+        // Avoid feedback from scrollbar changes
+        observer.observe(frame, { box: 'border-box' });
+        // Disconnect the observer before replacing the image
+        signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+    }
+
+    /**
+     * Image Viewer
+     *
+     * Inspect a single image or browse an ordered gallery in a themed popup.
+     * @package kmaterialize
+     */
+    /**
+     * Dependances
+     */
+    /** A popup with one active image, an accessible toolbar and a scrollable zoom surface. */
+    class ImageViewer {
+        _options;
+        /** Stop the previous image's requests, listeners and extensions together. */
+        _current;
+        /** Lifetime of controls shared across the gallery. */
+        _lifetime = new AbortController();
+        /** Index into the gallery supplied by the caller. */
+        _index;
+        /** Build one independent viewer for each opening. */
+        constructor(_options) {
+            this._options = _options;
+            // Default to the first image
+            this._index = _options.index ?? 0;
+        }
+        /**
+         * Enhance a strip of thumbnail links, keeping native link behavior for modified clicks.
+         * @param root Element containing the thumbnail anchors in browsing order.
+         * @param options Optional viewer settings and separately authorized originals.
+         * @returns A disposer for the listeners, loading states and any active preview.
+         */
+        static gallery(root, options = {}) {
+            // Prepare the disposer before binding any view
+            const lifetime = new AbortController();
+            // Dispose all listeners together
+            const result = () => lifetime.abort();
+            // Keep unrelated links and secondary actions out of the viewer
+            const links = Array.from(root.querySelectorAll('a.image-viewer-thumbnail[href]'));
+            // Read full-size URLs separately from the displayed thumbnails
+            const items = options.items ?? links.map((link) => ({
+                src: link.href,
+                name: link.download || link.pathname.split('/').pop(),
+                title: link.dataset.title || link.querySelector('img')?.alt,
+                alt: link.querySelector('img')?.alt
+            }));
+            // Keep thumbnail positions aligned with authorized originals
+            if (items.length !== links.length) {
+                // Reject mismatched sources before binding any interaction
+                throw new RangeError('ImageViewer.gallery needs one item per thumbnail.');
+            }
+            // Avoid attaching new listeners to a retired gallery
+            if (!options.signal?.aborted) {
+                // Follow the page lifetime without retaining a manually disposed gallery
+                options.signal?.addEventListener('abort', result, { once: true, signal: lifetime.signal });
+                // Preserve direct links, captions and the original image nodes
+                links.forEach((link, index) => {
+                    // Use the native thumbnail request without issuing a second fetch
+                    const thumbnail = link.querySelector('img');
+                    // Expose the preview destination to assistive technology
+                    const original = link.getAttribute('aria-haspopup');
+                    // Retain a caller's progress semantics on disposal
+                    const busy = link.getAttribute('aria-busy');
+                    // Announce the full-size dialog
+                    link.setAttribute('aria-haspopup', 'dialog');
+                    // Release transient presentation even while a thumbnail is loading
+                    lifetime.signal.addEventListener('abort', () => {
+                        // Remove the component's state
+                        delete link.dataset.imageState;
+                        // Restore authored ARIA attributes
+                        for (const [name, value] of [['aria-haspopup', original], ['aria-busy', busy]]) {
+                            // Preserve absent attributes
+                            if (value === null) {
+                                // Restore the ordinary link
+                                link.removeAttribute(name);
+                            }
+                            else {
+                                // Put back the supplied value
+                                link.setAttribute(name, value);
+                            }
+                        }
+                    }, { once: true });
+                    // Surface cached, pending and failed thumbnails alike
+                    if (thumbnail) {
+                        // Read the native image state after each attempt
+                        const update = () => {
+                            // Keep space reserved while the browser fetches and decodes the image
+                            link.dataset.imageState = !thumbnail.complete
+                                ? 'loading'
+                                : thumbnail.naturalWidth
+                                    ? 'ready'
+                                    : 'error';
+                            // Keep loading feedback accessible
+                            link.setAttribute('aria-busy', String(!thumbnail.complete));
+                        };
+                        // Handle successful image loads
+                        thumbnail.addEventListener('load', update, { signal: lifetime.signal });
+                        // Keep the original accessible when only the thumbnail failed
+                        thumbnail.addEventListener('error', update, { signal: lifetime.signal });
+                        // Recognize images already in the browser cache
+                        update();
+                    }
+                    // Open the existing viewer at the selected thumbnail
+                    link.addEventListener('click', (event) => {
+                        // Preserve new-tab, download and context-menu shortcuts
+                        if (!event.defaultPrevented && !event.button && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+                            // Keep the host page in place
+                            event.preventDefault();
+                            // Delegate navigation, downloads and zoom to the viewer
+                            void ImageViewer.open({ ...options, items, index, signal: lifetime.signal });
+                        }
+                    }, { signal: lifetime.signal });
+                });
+            }
+            // Return result
+            return result;
+        }
+        /** Resolve when the popup closes. A pre-aborted signal skips the popup. */
+        static async open(options) {
+            // Keep consecutive openings independent
+            const viewer = new ImageViewer(options);
+            // Reject invalid starts before opening a dialog
+            if (!Number.isInteger(viewer._index) || viewer._index < 0 || viewer._index >= options.items.length) {
+                // Identify a missing image or out-of-range position
+                throw new RangeError('ImageViewer requires a valid starting image.');
+            }
+            // Avoid loading a dialog for a retired page
+            if (!options.signal?.aborted) {
+                // Let Popup manage focus, backdrop, Escape and focus restoration
+                await viewer._open();
+            }
+        }
+        /** Build only static markup here. All caller-supplied labels are assigned as text. */
+        async _open() {
+            // Share one dialog and one set of navigation controls across all images
+            const html = `
+      <div class="toolbar toolbar-wrap no-autoinit image-viewer-toolbar" role="toolbar" aria-label="Image controls">
+        <div class="toolbar-group" data-image-nav role="group" aria-label="Image navigation">
+          <button type="button" class="btn btn-expressive btn-sm btn-icon rounded text" data-image-step="-1" aria-label="Previous image" aria-keyshortcuts="ArrowLeft" title="Previous image (←)">
+            <i class="material-icons" aria-hidden="true">chevron_left</i>
+          </button>
+          <small aria-live="polite" aria-atomic="true"></small>
+          <button type="button" class="btn btn-expressive btn-sm btn-icon rounded text" data-image-step="1" aria-label="Next image" aria-keyshortcuts="ArrowRight" title="Next image (→)">
+            <i class="material-icons" aria-hidden="true">chevron_right</i>
+          </button>
+        </div>
+        <div class="image-viewer-caption"><span></span></div>
+        <div class="toolbar-group image-viewer-actions"></div>
+        <div class="toolbar-group" data-image-tools hidden>
+          <a class="btn btn-expressive btn-sm btn-icon rounded tonal" data-image-download hidden>
+            <i class="material-icons" aria-hidden="true">download</i>
+          </a>
+          <button type="button" class="btn btn-expressive btn-sm btn-icon rounded text" data-frame-scale="-1" aria-label="Zoom out" title="Zoom out">
+            <i class="material-icons" aria-hidden="true">remove</i>
+          </button>
+          <button type="button" class="btn btn-expressive btn-sm rounded tonal" data-frame-zoom aria-keyshortcuts="F" title="Fit or fill (F to fit)">Fill</button>
+          <button type="button" class="btn btn-expressive btn-sm btn-icon rounded text" data-frame-scale="1" aria-label="Zoom in" title="Zoom in">
+            <i class="material-icons" aria-hidden="true">add</i>
+          </button>
+        </div>
+      </div>
+      <div role="status"></div>
+      <div class="image-viewer-frame" tabindex="0" role="region" aria-label="Image" aria-busy="true"></div>`;
+            // Release resources even if the peer fails to initialize
+            try {
+                // Keep SweetAlert's title and close button for accessible naming and dismissal
+                await Popup.fire({
+                    titleText: 'Image viewer',
+                    html,
+                    width: 'min(96vw, 1600px)',
+                    customClass: { popup: 'image-viewer', closeButton: 'btn btn-expressive btn-sm btn-icon rounded text' },
+                    showConfirmButton: false,
+                    showCloseButton: true,
+                    closeButtonAriaLabel: 'Close image viewer',
+                    closeButtonHtml: '<i class="material-icons" aria-hidden="true">close</i>',
+                    willOpen: (popup) => this._mount(popup),
+                    didOpen: (popup) => {
+                        // Respect cancellation during the optional peer import
+                        if (this._options.signal?.aborted) {
+                            // Dismiss only this viewer
+                            this._close(popup);
+                        }
+                    },
+                    willClose: () => this._dispose(),
+                    didDestroy: () => this._dispose()
+                });
+            }
+            finally {
+                // Cover replacement by another popup
+                this._dispose();
+            }
+        }
+        /** Integrate native popup controls into the persistent top toolbar. */
+        _mount(popup) {
+            // Keep listener cleanup scoped to this dialog
+            const { signal } = this._lifetime;
+            // Locate the single toolbar
+            const toolbar = popup.querySelector('.image-viewer-toolbar');
+            // Preserve the dialog's labelled-by relationship while moving the title
+            toolbar.querySelector('.image-viewer-caption').prepend(popup.querySelector('.swal2-title'));
+            // Use SweetAlert's own close action inside the toolbar
+            toolbar.append(popup.querySelector('.swal2-close'));
+            // Close on external cancellation without affecting other galleries
+            this._options.signal?.addEventListener('abort', () => this._close(popup), { signal });
+            // Offer navigation only for a gallery
+            if (this._options.items.length > 1) {
+                // Handle pointer and keyboard activation through the same buttons
+                for (const button of toolbar.querySelectorAll('[data-image-step]')) {
+                    // Keep the focus target mounted while switching images
+                    button.addEventListener('click', () => {
+                        // Wrap in either direction
+                        const total = this._options.items.length;
+                        // Advance from the latest position, even while an image is loading
+                        this._index = (this._index + Number(button.dataset.imageStep) + total) % total;
+                        // Restore focus after hiding the previous image's actions
+                        button.focus({ preventScroll: true });
+                        // Resolve the new image independently
+                        void this._show(popup);
+                    }, { signal });
+                }
+            }
+            else {
+                // Remove the counter and arrows for a single image
+                toolbar.querySelector('[data-image-nav]').remove();
+            }
+            // Scope shortcuts to the dialog and leave editable extensions alone
+            popup.addEventListener('keydown', (event) => {
+                // Preserve modifier commands and text entry
+                if (!event.defaultPrevented && !event.isComposing && !event.altKey && !event.ctrlKey &&
+                    !event.metaKey && !event.shiftKey &&
+                    !event.target.closest('input, textarea, select, [contenteditable]')) {
+                    // Resolve only the plain arrow shortcuts
+                    const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+                    // Leave arrow scrolling alone for single images
+                    const button = toolbar.querySelector(`[data-image-step="${step}"]`);
+                    // Activate an available navigation command
+                    if (button) {
+                        // Prevent incidental movement of the zoomed image
+                        event.preventDefault();
+                        // Keep the shortcut inside the active viewer
+                        event.stopPropagation();
+                        // Advance once per deliberate keypress
+                        if (!event.repeat) {
+                            // Follow the same path as a pointer click
+                            button.click();
+                        }
+                    }
+                }
+            }, { signal, capture: true });
+            // Ignore navigation away during module initialization
+            if (!this._options.signal?.aborted) {
+                // Load only the requested image
+                void this._show(popup);
+            }
+        }
+        /** Load an image, keeping its URL, action buttons and zoom state together. */
+        async _show(popup) {
+            // Stop reading the old image before resetting its controls
+            this._current?.abort();
+            // Create a lifetime for this selection
+            this._current = new AbortController();
+            // Retain this exact lifetime across asynchronous work
+            const { signal } = this._current;
+            // Snapshot the selected position
+            const index = this._index;
+            // Resolve the selected descriptor
+            const item = this._options.items[index];
+            // Prefer the application's name, then the original local filename
+            const name = item.name || (item.src instanceof File ? item.src.name : '');
+            // Name the dialog without interpreting user input as HTML
+            popup.querySelector('.swal2-title').textContent = item.title || name || 'Image viewer';
+            // Keep a separate filename when the title provides additional context
+            const caption = popup.querySelector('.image-viewer-caption span');
+            // Expose the full name on hover when space is limited
+            caption.title = caption.textContent = item.title && item.title !== name ? name : '';
+            // Announce position changes independently of image loading
+            const counter = popup.querySelector('[data-image-nav] small');
+            // Keep single images free of a counter
+            if (counter) {
+                // Convert the zero-based index for display
+                counter.textContent = `${index + 1} / ${this._options.items.length}`;
+            }
+            // Isolate extensions from delayed work belonging to an earlier image
+            const actions = document.createElement('div');
+            // Keep application actions together in the toolbar
+            actions.className = 'toolbar-group image-viewer-actions';
+            // Replace the previous extension group and its event targets
+            popup.querySelector('.image-viewer-actions').replaceWith(actions);
+            // Resolve the control group
+            const tools = popup.querySelector('[data-image-tools]');
+            // Hide zoom and download until the original image has decoded
+            tools.hidden = true;
+            // Release the previous download address
+            const download = tools.querySelector('[data-image-download]');
+            // Invalidate the link even during fast navigation
+            download.removeAttribute('href');
+            // Prevent stale extension messages from changing this image's status
+            const status = document.createElement('div');
+            // Announce loading and errors in the new selection
+            status.setAttribute('role', 'status');
+            // Replace the previous status outside the toolbar
+            popup.querySelector('.swal2-html-container > [role=status]').replaceWith(status);
+            // Announce the new request
+            status.textContent = 'Loading image…';
+            // Keep the viewport mounted for keyboard focus
+            const frame = popup.querySelector('.image-viewer-frame');
+            // Reset panning while the next file decodes
+            frame.classList.remove('is-zoomed');
+            // Indicate the pending load
+            frame.setAttribute('aria-busy', 'true');
+            // Isolate each decoder from late results
+            const image = new Image();
+            // Provide the most descriptive available text alternative
+            image.alt = item.alt ?? (name || item.title || 'Image');
+            // Reserve dragging for the pan gesture
+            image.draggable = false;
+            // Hide the undecoded image
+            image.hidden = true;
+            // Replace the previous frame before any asynchronous work
+            frame.replaceChildren(image);
+            // Release the decoder on navigation or dismissal
+            signal.addEventListener('abort', () => image.removeAttribute('src'), { once: true });
+            // Keep failures local to the selected image
+            try {
+                // Allow protected images to use the application's existing request layer
+                const source = typeof item.src === 'function' ? await item.src(signal) : item.src;
+                // Ignore stale loaders even when they cannot cancel
+                signal.throwIfAborted();
+                // Keep caller-owned URLs separate from temporary Blob URLs
+                if (typeof source === 'string') {
+                    // Allow browser image sources without allowing executable download links
+                    const url = new URL(source, document.baseURI);
+                    // Accept relative web URLs, browser blobs and inline images
+                    if (!source.trim() || (!['https:', 'http:', 'blob:'].includes(url.protocol) && !/^data:image\//i.test(source))) {
+                        // Reject invalid sources before assigning any link
+                        throw new TypeError('Invalid image URL.');
+                    }
+                    // Reuse the same address for the preview and download
+                    image.src = url.href;
+                }
+                else {
+                    // Create a private address for this selection
+                    const url = URL.createObjectURL(source);
+                    // Release only addresses created by this viewer
+                    signal.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true });
+                    // Decode the original file without resampling
+                    image.src = url;
+                }
+                // Confirm the file is displayable
+                await image.decode();
+                // Keep late decoding from overwriting the next selection
+                signal.throwIfAborted();
+                // Reveal the original in its new viewport
+                image.hidden = false;
+                // Respect per-image download controls
+                download.hidden = item.download === false;
+                // Offer the exact original file
+                if (!download.hidden) {
+                    // Keep the original filename when provided
+                    download.download = name;
+                    // Reuse the decoded file
+                    download.href = image.src;
+                    // Label the icon for keyboard and screen reader users
+                    download.title = name ? 'Download ' + name : 'Download image';
+                    // Match the accessible and visible hints
+                    download.setAttribute('aria-label', download.title);
+                }
+                // Clear the pending message before measuring the viewport
+                status.textContent = '';
+                // Make image controls available
+                tools.hidden = false;
+                // Enable fit, fill, pointer zoom and panning for this image
+                bindImageZoom(popup, signal);
+                // Allow application controls without blocking the standard viewer
+                if (this._options.onReady) {
+                    // Keep extension failures independent of image decoding
+                    try {
+                        // Let the caller inspect the original file and add contextual actions
+                        await this._options.onReady({
+                            index, source, actions, status, signal,
+                            close: () => {
+                                // Protect newer selections from delayed extension callbacks
+                                if (!signal.aborted) {
+                                    // Close the original viewer
+                                    this._close(popup);
+                                }
+                            }
+                        });
+                    }
+                    catch {
+                        // Leave the image available when an optional action fails
+                        if (!signal.aborted) {
+                            // Report the unavailable extension
+                            status.textContent = 'Image actions are unavailable.';
+                        }
+                    }
+                }
+            }
+            catch {
+                // Keep the gallery navigable after an unavailable or invalid image
+                if (!signal.aborted) {
+                    // Explain the failed request
+                    status.textContent = this._options.errorMessage ?? 'Could not load this image.';
+                }
+            }
+            finally {
+                // Leave the next request's pending state intact
+                if (!signal.aborted) {
+                    // Mark this frame as settled
+                    frame.setAttribute('aria-busy', 'false');
+                }
+            }
+        }
+        /** Prevent a delayed application callback from closing a replacement dialog. */
+        _close(popup) {
+            // Require ownership of the current popup
+            if (popup.isConnected && !this._lifetime.signal.aborted) {
+                // Use the popup's own close control
+                popup.querySelector('.swal2-close').click();
+            }
+        }
+        /** Stop all work on dismissal or replacement. */
+        _dispose() {
+            // Release the last image
+            this._current?.abort();
+            // Release gallery listeners
+            this._lifetime.abort();
         }
     }
 
@@ -9134,14 +9947,12 @@ var M = (function (exports) {
         originInlineStyles;
         placeholder;
         _changedAncestorList;
-        newHeight;
-        newWidth;
         windowWidth;
         windowHeight;
-        attrWidth;
-        attrHeight;
         _overlay;
         _photoCaption;
+        /** Opening notification to cancel if scrolling closes the image early. */
+        _openTimer;
         constructor(el, options) {
             super(el, options, Materialbox);
             this.el['M_Materialbox'] = this;
@@ -9202,11 +10013,18 @@ var M = (function (exports) {
             }
         };
         _handleMaterialboxToggle = () => {
-            // If already modal, return to original
-            if (this.doneAnimating === false || (this.overlayActive && this.doneAnimating))
-                this.close();
-            else
-                this.open();
+            // Keep repeated clicks from scheduling overlapping transitions
+            if (this.doneAnimating) {
+                // Toggle the current image
+                if (this.overlayActive) {
+                    // Return to the thumbnail
+                    this.close();
+                }
+                else {
+                    // Enlarge the thumbnail
+                    this.open();
+                }
+            }
         };
         _handleWindowScroll = () => {
             if (this.overlayActive)
@@ -9232,116 +10050,96 @@ var M = (function (exports) {
                 ancestor = ancestor.parentNode;
             }
         }
-        _offset(el) {
-            const box = el.getBoundingClientRect();
-            const docElem = document.documentElement;
-            return {
-                top: box.top + window.scrollY - docElem.clientTop,
-                left: box.left + window.scrollX - docElem.clientLeft
-            };
-        }
         _updateVars() {
             this.windowWidth = window.innerWidth;
             this.windowHeight = window.innerHeight;
             this.caption = this.el.getAttribute('data-caption') || '';
         }
         // Image
+        /** Start at the rendered thumbnail before moving to the center of the viewport. */
         _animateImageIn() {
-            this.el.style.maxHeight = this.newHeight.toString() + 'px';
-            this.el.style.maxWidth = this.newWidth.toString() + 'px';
+            // Use the configured opening time for both movement and resizing
             const duration = this.options.inDuration;
-            // from
-            this.el.style.transition = 'none';
-            this.el.style.height = this.originalHeight + 'px';
-            this.el.style.width = this.originalWidth + 'px';
-            setTimeout(() => {
-                // easeOutQuad
-                this.el.style.transition = `height ${duration}ms ease,
-        width ${duration}ms ease,
-        left ${duration}ms ease,
-        top ${duration}ms ease
-      `;
-                // to
-                this.el.style.height = this.newHeight + 'px';
-                this.el.style.width = this.newWidth + 'px';
-                this.el.style.left =
-                    Utils.getDocumentScrollLeft() +
-                        this.windowWidth / 2 -
-                        this._offset(this.placeholder).left -
-                        this.newWidth / 2 +
-                        'px';
-                this.el.style.top =
-                    Utils.getDocumentScrollTop() +
-                        this.windowHeight / 2 -
-                        this._offset(this.placeholder).top -
-                        this.newHeight / 2 +
-                        'px';
-            }, 1);
-            setTimeout(() => {
-                this.doneAnimating = true;
-                if (typeof this.options.onOpenEnd === 'function')
-                    this.options.onOpenEnd.call(this, this.el);
-            }, duration);
-            /*
-            anim({
-              targets: this.el, // image
-              height: [this.originalHeight, this.newHeight],
-              width: [this.originalWidth, this.newWidth],
-              left:
-                Utils.getDocumentScrollLeft() +
-                this.windowWidth / 2 -
-                this._offset(this.placeholder).left -
-                this.newWidth / 2,
-              top:
-                Utils.getDocumentScrollTop() +
-                this.windowHeight / 2 -
-                this._offset(this.placeholder).top -
-                this.newHeight / 2,
-        
-              duration: this.options.inDuration,
-              easing: 'easeOutQuad',
-              complete: () => {
-                this.doneAnimating = true;
-                if (typeof this.options.onOpenEnd === 'function') this.options.onOpenEnd.call(this, this.el);
-              }
+            // Establish an explicit starting rectangle for all four transition properties
+            Object.assign(this.el.style, {
+                transition: 'none',
+                maxHeight: 'none',
+                maxWidth: 'none',
+                height: this.originalHeight + 'px',
+                width: this.originalWidth + 'px',
+                left: '0px',
+                top: '0px'
             });
-            */
+            // Commit the starting layout and measure its position relative to the viewport
+            const origin = this.el.getBoundingClientRect();
+            // Fit either orientation within the viewport using a single scale factor
+            const scale = 0.9 * Math.min(this.windowWidth / this.originalWidth, this.windowHeight / this.originalHeight);
+            // Keep the width proportional to the thumbnail
+            const width = this.originalWidth * scale;
+            // Keep the height proportional to the thumbnail
+            const height = this.originalHeight * scale;
+            // Move and resize together from the first frame
+            Object.assign(this.el.style, {
+                transition: this._imageTransition(duration),
+                height: height + 'px',
+                width: width + 'px',
+                left: (this.windowWidth - width) / 2 - origin.left + 'px',
+                top: (this.windowHeight - height) / 2 - origin.top + 'px'
+            });
+            // Notify listeners once the image has reached the center
+            this._openTimer = window.setTimeout(() => {
+                // Allow another interaction
+                this.doneAnimating = true;
+                // Report the completed opening
+                this.options.onOpenEnd?.call(this, this.el);
+            }, duration);
+        }
+        /** Keep position and size on the same easing curve in both directions. */
+        _imageTransition(duration) {
+            // Apply the same timing to each edge
+            const transition = ['height', 'width', 'left', 'top']
+                .map(property => `${property} ${duration}ms ease`)
+                .join(', ');
+            // Return result
+            return transition;
         }
         _animateImageOut() {
+            // Cancel a pending opening callback during an interrupted transition
+            window.clearTimeout(this._openTimer);
+            // Use the closing duration for the entire return to the thumbnail
             const duration = this.options.outDuration;
-            // easeOutQuad
-            this.el.style.transition = `height ${duration}ms ease,
-      width ${duration}ms ease,
-      left ${duration}ms ease,
-      top ${duration}ms ease
-    `;
-            // to
-            this.el.style.height = this.originalWidth + 'px';
-            this.el.style.width = this.originalWidth + 'px';
-            this.el.style.left = '0';
-            this.el.style.top = '0';
+            // Restore both measured dimensions to preserve the original aspect ratio
+            Object.assign(this.el.style, {
+                transition: this._imageTransition(duration),
+                height: this.originalHeight + 'px',
+                width: this.originalWidth + 'px',
+                left: '0px',
+                top: '0px'
+            });
+            // Restore the original document flow after the transition
             setTimeout(() => {
-                this.placeholder.style.height = '';
-                this.placeholder.style.width = '';
-                this.placeholder.style.position = '';
-                this.placeholder.style.top = '';
-                this.placeholder.style.left = '';
-                // Revert to width or height attribute
-                if (this.attrWidth)
-                    this.el.setAttribute('width', this.attrWidth.toString());
-                if (this.attrHeight)
-                    this.el.setAttribute('height', this.attrHeight.toString());
-                this.el.removeAttribute('style');
-                if (this.originInlineStyles)
+                // Release the placeholder dimensions and offsets
+                for (const property of ['height', 'width', 'position', 'top', 'left']) {
+                    // Remove only properties used by the animation
+                    this.placeholder.style.removeProperty(property);
+                }
+                // Restore inline styles without changing width or height attributes
+                if (this.originInlineStyles === null) {
+                    // Leave an originally unstyled image untouched
+                    this.el.removeAttribute('style');
+                }
+                else {
+                    // Restore the authored appearance
                     this.el.setAttribute('style', this.originInlineStyles);
-                // Remove class
+                }
+                // Restore the thumbnail cursor
                 this.el.classList.remove('active');
+                // Allow the next interaction
                 this.doneAnimating = true;
-                // Remove overflow overrides on ancestors
-                this._changedAncestorList.forEach((anchestor) => (anchestor.style.overflow = ''));
-                // onCloseEnd callback
-                if (typeof this.options.onCloseEnd === 'function')
-                    this.options.onCloseEnd.call(this, this.el);
+                // Release the ancestor overflow overrides
+                this._changedAncestorList.forEach(ancestor => ancestor.style.removeProperty('overflow'));
+                // Notify listeners after the thumbnail has been restored
+                this.options.onCloseEnd?.call(this, this.el);
             }, duration);
         }
         // Caption
@@ -9406,63 +10204,54 @@ var M = (function (exports) {
          * Open materialbox.
          */
         open = () => {
+            // Measure the viewport and refresh the caption
             this._updateVars();
-            this.originalWidth = this.el.getBoundingClientRect().width;
-            this.originalHeight = this.el.getBoundingClientRect().height;
-            // Set states
+            // Capture the thumbnail before taking it out of the document flow
+            const thumbnail = this.el.getBoundingClientRect();
+            // Retain the rendered width for responsive images
+            this.originalWidth = thumbnail.width;
+            // Retain the independent height for non-square images
+            this.originalHeight = thumbnail.height;
+            // Mark the transition as active
             this.doneAnimating = false;
+            // Show the zoom-out cursor
             this.el.classList.add('active');
+            // Track the open overlay
             this.overlayActive = true;
-            // onOpenStart callback
-            if (typeof this.options.onOpenStart === 'function')
-                this.options.onOpenStart.call(this, this.el);
-            // Set positioning for placeholder
-            this.placeholder.style.width = this.placeholder.getBoundingClientRect().width + 'px';
-            this.placeholder.style.height = this.placeholder.getBoundingClientRect().height + 'px';
-            this.placeholder.style.position = 'relative';
-            this.placeholder.style.top = '0';
-            this.placeholder.style.left = '0';
+            // Report the start of the transition
+            this.options.onOpenStart?.call(this, this.el);
+            // Measure the space occupied by the thumbnail
+            const bounds = this.placeholder.getBoundingClientRect();
+            // Keep the page in place while the image is enlarged
+            Object.assign(this.placeholder.style, {
+                width: bounds.width + 'px',
+                height: bounds.height + 'px',
+                position: 'relative',
+                top: '0px',
+                left: '0px'
+            });
+            // Let the image extend beyond its container
             this._makeAncestorsOverflowVisible();
-            // Set css on origin
-            this.el.style.position = 'absolute';
-            this.el.style.zIndex = '1000';
-            this.el.style.willChange = 'left, top, width, height';
-            // Change from width or height attribute to css
-            this.attrWidth = this.el.getAttribute('width');
-            this.attrHeight = this.el.getAttribute('height');
-            if (this.attrWidth) {
-                this.el.style.width = this.attrWidth + 'px';
-                this.el.removeAttribute('width');
-            }
-            if (this.attrHeight) {
-                this.el.style.width = this.attrHeight + 'px';
-                this.el.removeAttribute('height');
-            }
+            // Position the image above the backdrop
+            Object.assign(this.el.style, {
+                position: 'absolute',
+                zIndex: '1000',
+                willChange: 'left, top, width, height'
+            });
+            // Place the overlay behind the image
             this._addOverlay();
-            // Add and animate caption if it exists
-            if (this.caption !== '')
+            // Check for a caption
+            if (this.caption !== '') {
+                // Show the supplied text
                 this._addCaption();
-            // Resize Image
-            const widthPercent = this.originalWidth / this.windowWidth;
-            const heightPercent = this.originalHeight / this.windowHeight;
-            this.newWidth = 0;
-            this.newHeight = 0;
-            if (widthPercent > heightPercent) {
-                // Width first
-                const ratio = this.originalHeight / this.originalWidth;
-                this.newWidth = this.windowWidth * 0.9;
-                this.newHeight = this.windowWidth * 0.9 * ratio;
             }
-            else {
-                // Height first
-                const ratio = this.originalWidth / this.originalHeight;
-                this.newWidth = this.windowHeight * 0.9 * ratio;
-                this.newHeight = this.windowHeight * 0.9;
-            }
+            // Animate from the thumbnail into the viewport
             this._animateImageIn();
-            // Handle Exit triggers
+            // Dismiss when the page moves
             window.addEventListener('scroll', this._handleWindowScroll);
+            // Dismiss when the viewport changes
             window.addEventListener('resize', this._handleWindowResize);
+            // Listen for the keyboard dismissal
             window.addEventListener('keyup', this._handleWindowEscape);
         };
         /**
@@ -13304,6 +14093,13 @@ var M = (function (exports) {
             this.options = { ...Toolbar.defaults, ...options };
             // Locate segmented track controls
             this._tracks = Array.from(this.el.querySelectorAll('.toolbar-track'));
+            // Initialize native zoom groups without taking over application-owned zoom controls
+            if (this.el.matches('.toolbar-zoom[data-zoom]')) {
+                // Use the initial percentage for reset
+                this._initialZoom = Number(this.el.dataset.zoom) || 100;
+                // Synchronize the label and bounds on mount
+                this._setZoom(this._initialZoom, false);
+            }
             // Delegate all search behavior to the reusable component
             this._initSearchInputs();
             // Bind toolbar-specific track interactions
@@ -13369,27 +14165,96 @@ var M = (function (exports) {
             }
         }
         _setupEventHandlers() {
+            // React only to zoom controls owned by this toolbar
+            this.el.addEventListener('click', this._handleZoom);
             // Listen for segmented track selection
             this.el.addEventListener('click', this._handleTrackClick);
             // Re-measure track indicators when layout changes
             window.addEventListener('resize', this._handleWindowResize);
         }
         _removeEventHandlers() {
+            // Release native zoom controls
+            this.el.removeEventListener('click', this._handleZoom);
             // Release segmented track selection
             this.el.removeEventListener('click', this._handleTrackClick);
             // Release viewport layout updates
             window.removeEventListener('resize', this._handleWindowResize);
         }
+        /** Reset value for an explicitly enabled zoom group. */
+        _initialZoom;
+        /** Apply a percentage, respecting authored limits and keeping the value visible. */
+        _setZoom(requested, notify) {
+            // Default to the same bounds as the standard zoom example
+            const min = Math.max(1, Number(this.el.dataset.zoomMin) || 50);
+            // Ensure an inverted range cannot produce an invalid percentage
+            const max = Math.max(min, Number(this.el.dataset.zoomMax) || 200);
+            // Clamp the requested percentage
+            const value = Math.max(min, Math.min(max, requested));
+            // Record the current level for subsequent clicks
+            this.el.dataset.zoom = String(value);
+            // Update both a passive output and an optional reset button
+            for (const label of this.el.querySelectorAll(':scope > output, :scope > button.toolbar-zoom-reset')) {
+                // Render a stable percentage
+                label.textContent = value + '%';
+            }
+            // Keep unavailable actions out of the tab order
+            for (const button of this.el.querySelectorAll(':scope > button.toolbar-zoom-out, :scope > button.toolbar-zoom-in')) {
+                // Disable the matching boundary
+                button.disabled = button.classList.contains('toolbar-zoom-out')
+                    ? value <= min
+                    : value >= max;
+            }
+            // Leave the actual canvas or document scaling to the host
+            if (notify) {
+                // Notify the application once per user action
+                this.el.dispatchEvent(new CustomEvent('zoomchange', { bubbles: true, detail: { value } }));
+            }
+        }
+        /** Route native zoom button clicks without intercepting nested groups. */
+        _handleZoom = (event) => {
+            // Resolve icons to their parent button
+            const button = event.target.closest('button');
+            // Keep existing application handlers in control unless explicitly enabled
+            if (this._initialZoom && button?.parentElement === this.el && !button.disabled) {
+                // Read the latest percentage
+                const value = Number(this.el.dataset.zoom);
+                // Use positive whole percentage steps
+                const step = Math.max(1, Math.round(Number(this.el.dataset.zoomStep) || 10));
+                // Apply the requested zoom action
+                if (button.classList.contains('toolbar-zoom-in')) {
+                    // Enlarge the view
+                    this._setZoom(value + step, true);
+                }
+                else if (button.classList.contains('toolbar-zoom-out')) {
+                    // Reduce the view
+                    this._setZoom(value - step, true);
+                }
+                else if (button.classList.contains('toolbar-zoom-reset')) {
+                    // Restore the authored starting value
+                    this._setZoom(this._initialZoom, true);
+                }
+            }
+        };
         _handleTrackClick = (e) => {
+            // Resolve the item and the nearest segmented control
             const item = e.target.closest('.toolbar-track-item');
-            if (!item)
-                return;
-            const track = item.closest('.toolbar-track');
-            if (!track || !this._tracks.includes(track))
-                return;
-            track.querySelectorAll('.toolbar-track-item.is-active').forEach((el) => el.classList.remove('is-active'));
-            item.classList.add('is-active');
-            this._moveIndicator(track, true);
+            // Ignore clicks outside this toolbar's controls
+            const track = item?.closest('.toolbar-track');
+            // Preserve native disabled behavior and nested toolbars
+            if (track && this._tracks.includes(track) && track.closest('.toolbar') === this.el && !item.matches(':disabled, [aria-disabled=true]')) {
+                // Keep visual and accessible selection synchronized
+                track.querySelectorAll('.toolbar-track-item').forEach((button) => {
+                    // Select the clicked item only
+                    button.classList.toggle('is-active', button === item);
+                    // Update opted-in toggle semantics
+                    if (button.hasAttribute('aria-pressed')) {
+                        // Expose the new state to assistive technology
+                        button.setAttribute('aria-pressed', String(button === item));
+                    }
+                });
+                // Animate the indicator to the selected item
+                this._moveIndicator(track, true);
+            }
         };
         _handleWindowResize = () => {
             this._tracks.forEach((track) => this._moveIndicator(track, false));
@@ -14171,6 +15036,11 @@ var M = (function (exports) {
             }
             // Read the optional remote source.
             const remote = this.options.remote;
+            // Keep a pending local search from reopening the previous field after focus moves.
+            if (!remote && !settings.load && !this.el.multiple && ('selectOverflow' in dataset || 'selectCompact' in dataset)) {
+                // Filter immediately unless the caller chose a delay.
+                settings.refreshThrottle ??= 0;
+            }
             // Configure remote choices when a source is provided.
             if (remote) {
                 // Use the remote identifier field.
@@ -20339,6 +21209,7 @@ var M = (function (exports) {
     exports.FormSelect = FormSelect;
     exports.Forms = Forms;
     exports.Gantt = Gantt;
+    exports.ImageViewer = ImageViewer;
     exports.Kanban = Kanban;
     exports.Kmcomponent = Kmcomponent;
     exports.Loading = Loading;

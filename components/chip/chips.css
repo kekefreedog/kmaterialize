@@ -3,7 +3,7 @@
   --font-size-icon: 18px;
   --padding: 8px;
 
-  color: var(--md-sys-color-on-surface-variant);
+  color: var(--chip-color, var(--md-sys-color-on-surface-variant));
   background-color: rgba(0, 0, 0, 0.09);
   display: inline-flex;
   white-space: nowrap;
@@ -27,7 +27,7 @@
 
 .chip.outlined {
   background-color: transparent;
-  border-color: var(--md-sys-color-outline);
+  border-color: var(--chip-color, var(--md-sys-color-outline));
   border-width: 1px;
   border-style: solid;
 }
@@ -73,33 +73,26 @@
   outline: none;
   transition: all 0.3s;
 }
-.chips.focus {
-  border-bottom: 1px solid var(--md-sys-color-primary);
-  box-shadow: 0 1px 0 0 var(--md-sys-color-primary);
-}
 .chips.input-field {
   border-bottom: 1px solid var(--md-sys-color-on-surface-variant);
 }
-.chis input:not([type]):not(.browser-default).input {
-  background: none;
-  border: 0;
-  color: var(--md-sys-color-on-background);
-  display: inline-block;
-  font-size: 16px;
-  /* height: 32px;
-   line-height: 32px; */
-  height: 32px;
-  outline: 0;
-  margin: 0;
-  padding: 0;
-  width: 120px;
-  width: fit-content;
-  min-width: 100px;
-  max-width: 200px;
+
+.chips.input-field.focus {
+  border-color: var(--input-color);
+  box-shadow: 0 1px 0 var(--input-color);
 }
 
-.chis input:not([type]):not(.browser-default).input:focus {
-  border: 0;
+/* Draw the underline once on the field, including while editing a tag. */
+.chips.input-field > input.input:not(.browser-default) {
+  flex: 1 1 120px;
+  min-width: 100px;
+  width: auto;
+  height: 32px;
+  margin: 0;
+  /* Override text-field focus and floating-label padding in both states. */
+  padding: 0 !important;
+  background: none;
+  border: 0 !important;
   box-shadow: none;
 }
 .chips.input-field:hover {
@@ -123,4 +116,48 @@
 .chips:empty ~ label {
   font-size: 0.8rem;
   transform: translateY(-140%);
+}
+
+/* Compact display chips and optional custom tones. */
+.chip.chip-sm {
+  --font-size: 12px;
+  --font-size-icon: 16px;
+  --padding: 6px;
+  height: 24px;
+  gap: 4px;
+}
+
+.chip.chip-xs {
+  --font-size: 11px;
+  --font-size-icon: 14px;
+  --padding: 5px;
+  height: 18px;
+  gap: 3px;
+}
+
+.chip.filled {
+  color: var(--chip-on-color, var(--md-sys-color-on-primary-container));
+  background-color: var(--chip-color, var(--md-sys-color-primary-container));
+}
+
+.chip.filled > .material-icons {
+  color: inherit;
+}
+
+.chip > .chip-initials,
+.chip:is(.chip-sm, .chip-xs) > img {
+  flex: none;
+  height: calc(100% - 6px);
+  width: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.chip > .chip-initials {
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.75em;
+  font-weight: 600;
+  color: var(--chip-avatar-ink, var(--md-sys-color-on-primary));
+  background: var(--chip-avatar-color, var(--md-sys-color-primary));
 }

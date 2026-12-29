@@ -55,6 +55,30 @@ describe('Chips', () => {
   });
   afterEach(() => XunloadFixtures());
 
+  // Keep the editable chip field on a single underline
+  it('draws the underline only on the container before and during editing', () => {
+    // Locate the field with an editable placeholder
+    const field = document.querySelector('.chips-placeholder.input-field');
+
+    // Read the native tag input
+    const input = field.querySelector('input');
+
+    // Retain the shared underline
+    expect(getComputedStyle(field).borderBottomWidth).toBe('1px');
+
+    // Suppress the native text-field underline
+    expect(getComputedStyle(input).borderBottomWidth).toBe('0px');
+
+    // Activate the text-field focus rules
+    input.focus();
+
+    // Keep the focus indicator on the container
+    expect(getComputedStyle(input).borderBottomWidth).toBe('0px');
+
+    // Avoid the ordinary floating-label offset
+    expect(getComputedStyle(input).paddingTop).toBe('0px');
+  });
+
   describe('chips plugin', () => {
     let chips, chipsUserInput, input;
 

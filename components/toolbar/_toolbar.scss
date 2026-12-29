@@ -376,7 +376,8 @@
 
 // Draw the two simple zoom symbols without relying on font glyph rasterization.
 .toolbar.toolbar-zoom {
-  > crazy-button:is(.toolbar-zoom-out, .toolbar-zoom-in) > .btn > i {
+  > crazy-button:is(.toolbar-zoom-out, .toolbar-zoom-in) > .btn > i,
+  > .btn:is(.toolbar-zoom-out, .toolbar-zoom-in) > i {
     position: relative;
     display: block;
     width: 18px;
@@ -395,7 +396,8 @@
       background: currentColor;
     }
   }
-  > crazy-button.toolbar-zoom-in > .btn > i::after {
+  > crazy-button.toolbar-zoom-in > .btn > i::after,
+  > .btn.toolbar-zoom-in > i::after {
     content: '';
     position: absolute;
     left: 8px;
@@ -454,4 +456,91 @@ div.code-toolbar > .toolbar {
             outline-offset: 2px;
         }
     }
+}
+
+/// Allow each track to pick its own surface, indicator and text colors.
+.toolbar-track {
+  background-color: var(--toolbar-track-surface, var(--md-sys-color-surface));
+  border-color: var(--toolbar-track-border, var(--md-sys-color-outline-variant));
+
+  .toolbar-track-indicator {
+    background-color: var(--toolbar-track-active, var(--md-sys-color-primary));
+  }
+
+  .toolbar-track-item.is-active {
+    color: var(--toolbar-track-on-active, var(--md-sys-color-on-primary));
+  }
+}
+
+.toolbar.toolbar-compact:not(.fixed-action-btn):not(.code-toolbar > .toolbar) {
+  padding: 3px;
+  gap: 4px;
+
+  /// Match the row height when the track sits beside taller controls.
+  .toolbar-track {
+    align-self: stretch;
+    height: auto;
+    padding-block: 2px;
+
+    &:not(.toolbar-track-bare) {
+      padding-inline: 2px;
+    }
+  }
+
+  .toolbar-track-item {
+    align-self: stretch;
+    height: auto;
+    min-height: 24px;
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+
+  .toolbar-track-indicator {
+    top: 2px;
+    bottom: 2px;
+  }
+
+  .toolbar-track-item:has(> i:only-child) {
+    justify-content: center;
+    min-width: 28px;
+    padding-inline: 4px;
+  }
+}
+
+/// Allow native buttons and outputs alongside the existing crazy-button controls.
+.toolbar.toolbar-zoom:not(.fixed-action-btn):not(.code-toolbar > .toolbar) {
+  width: fit-content;
+  gap: 2px;
+  padding: 2px;
+  background-color: var(--toolbar-zoom-surface, var(--md-sys-color-surface));
+  border-color: var(--toolbar-zoom-border, var(--md-sys-color-outline-variant));
+
+  > .btn {
+    --button-height: 32px;
+    min-height: 32px;
+    height: 32px;
+    margin: 0;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 999px;
+  }
+
+  > .btn:is(.toolbar-zoom-in, .toolbar-zoom-out) {
+    width: 32px;
+    min-width: 32px;
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  > :is(output, .btn.toolbar-zoom-reset) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 54px;
+    padding-inline: 8px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
 }

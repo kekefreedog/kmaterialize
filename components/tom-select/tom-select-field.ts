@@ -243,6 +243,14 @@ export class TomSelectField extends Component<TomSelectFieldOptions> {
         // Read the optional remote source.
         const remote = this.options.remote;
 
+        // Keep a pending local search from reopening the previous field after focus moves.
+        if(!remote && !settings.load && !this.el.multiple && ('selectOverflow' in dataset || 'selectCompact' in dataset)){
+
+            // Filter immediately unless the caller chose a delay.
+            settings.refreshThrottle ??= 0;
+
+        }
+
         // Configure remote choices when a source is provided.
         if(remote){
 

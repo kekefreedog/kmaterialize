@@ -1,0 +1,255 @@
+/// The toolbar stays above the scrollable image, including at high magnification.
+.swal2-popup.popup.image-viewer {
+  box-sizing: border-box;
+  height: min(94dvh, 1150px);
+  max-width: 100%;
+  padding: 10px;
+  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  border-radius: 26px;
+
+  .swal2-html-container {
+    display: flex !important;
+    flex-direction: column;
+    grid-area: 1 / 1;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+  }
+
+  [hidden], [role=status]:empty, .image-viewer-caption span:empty,
+  .image-viewer-actions:empty {
+    display: none !important;
+  }
+
+  .image-viewer-toolbar.toolbar {
+    box-sizing: border-box;
+    flex: none;
+    margin: 0;
+    border-radius: 24px;
+    padding: 5px;
+    color: var(--md-sys-color-on-surface-variant);
+
+    .btn {
+      margin: 0;
+      flex: none;
+      border-radius: 999px;
+    }
+
+    .btn-icon {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+    }
+
+    .swal2-close {
+      position: static;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      color: var(--md-sys-color-on-surface-variant);
+      font-size: 1rem;
+    }
+
+    [data-image-nav], [data-image-tools] {
+      flex: none;
+      gap: 2px;
+      flex-wrap: nowrap;
+    }
+
+    [data-image-nav] small {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      font-size: .875rem;
+      min-width: 3.25em;
+    }
+
+    [data-image-tools] {
+      margin-inline-start: auto;
+    }
+
+    [data-image-download] {
+      margin-inline-end: 6px;
+    }
+
+    [data-frame-zoom] {
+      min-width: 64px;
+    }
+
+    .image-viewer-actions .btn {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  /// Truncate long filenames without pushing controls off screen.
+  .image-viewer-caption {
+    flex: 1 1 140px;
+    min-width: 0;
+    padding-inline: 12px;
+    text-align: start;
+
+    .swal2-title, span {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .swal2-title {
+      margin: 0;
+      padding: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--md-sys-color-on-surface);
+      text-align: start;
+    }
+
+    span {
+      font-size: .8rem;
+      line-height: 1.35;
+    }
+  }
+
+  /// Use a second control row when the available width cannot hold all actions.
+  @media (max-width: 760px) {
+    .image-viewer-toolbar.toolbar {
+      gap: 4px;
+      border-radius: 20px;
+
+      .image-viewer-caption {
+        flex-basis: 60px;
+        padding-inline: 6px;
+      }
+
+      .image-viewer-actions, [data-image-tools] {
+        order: 1;
+      }
+
+      .image-viewer-actions {
+        max-width: 100%;
+      }
+
+      [data-image-tools] {
+        margin-inline: auto;
+      }
+    }
+  }
+
+  /// Keep zoom and pan local to the active image.
+  .image-viewer-frame {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 100px;
+    min-width: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--md-sys-color-surface-variant) 45%, var(--md-sys-color-surface));
+
+    img {
+      display: block;
+      flex: none;
+      margin: auto;
+      height: auto;
+      max-height: none;
+      max-width: none;
+    }
+
+    &.is-zoomed {
+      cursor: grab;
+      user-select: none;
+      touch-action: pinch-zoom;
+
+      &:active {
+        cursor: grabbing;
+      }
+    }
+  }
+}
+
+/// Keep captions, preview badges and independent actions together at any width.
+.image-viewer-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--thumbnail-size, 120px)), 1fr));
+  gap: var(--thumbnail-gap, 8px);
+
+  > figure {
+    min-width: 0;
+    margin: 0;
+  }
+}
+
+.image-viewer-thumbnail {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: var(--thumbnail-ratio, 16 / 9);
+  overflow: hidden;
+  border-radius: var(--thumbnail-radius, 10px);
+  background-color: var(--md-sys-color-surface-variant);
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: zoom-in;
+
+  > img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: var(--thumbnail-fit, contain);
+  }
+
+  .image-viewer-badge {
+    position: absolute;
+    inset-inline-end: 4px;
+    bottom: 4px;
+    max-width: calc(100% - 8px);
+    padding: 2px 6px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    border-radius: 6px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+  }
+
+  &:is(:hover, :focus-visible) .image-viewer-badge {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
+
+  &[data-image-state="loading"]::before {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: thumbnail-spin .9s linear infinite;
+  }
+
+  &[data-image-state="error"] > img {
+    padding: 6px;
+    font-size: 12px;
+  }
+}
+
+@keyframes thumbnail-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-viewer-thumbnail[data-image-state="loading"]::before { animation: none; }
+}

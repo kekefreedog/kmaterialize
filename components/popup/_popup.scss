@@ -154,3 +154,123 @@
     transition: none !important;
   }
 }
+
+/// Floating mode keeps the page usable and scrolls the body independently.
+.swal2-container.popup-container.popup-floating {
+  position: fixed;
+  inset: auto;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  background: transparent;
+  box-shadow: 0 8px 26px color-mix(in srgb, var(--md-sys-color-shadow) 30%, transparent);
+
+  &::backdrop {
+    background: transparent;
+    pointer-events: none;
+  }
+
+  .swal2-popup.popup {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-rows: 44px minmax(0, 1fr);
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+    border: 1px solid var(--md-sys-color-outline-variant);
+  }
+
+  .swal2-title {
+    grid-area: 1 / 1;
+    padding: 0 12px;
+    margin: 0;
+    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 44px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-align: start;
+
+    &[tabindex] {
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+
+      &::before {
+        content: "";
+        display: inline-block;
+        vertical-align: middle;
+        width: 12px;
+        height: 18px;
+        margin-inline-end: 8px;
+        background: radial-gradient(circle, currentColor 1.25px, transparent 1.5px) 0 0 / 6px 6px;
+      }
+
+      &:active { cursor: grabbing; }
+    }
+  }
+
+  .swal2-close {
+    grid-area: 1 / 2;
+    place-self: center;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+  }
+
+  .swal2-html-container {
+    grid-area: 2 / 1 / 3 / -1;
+    overflow: auto;
+    overscroll-behavior: contain;
+    min-height: 0;
+    margin: 0;
+    padding: 12px 16px 30px;
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+    text-align: start;
+  }
+
+  .swal2-footer {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .popup-resize {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    cursor: nwse-resize;
+    touch-action: none;
+    color: var(--md-sys-color-on-surface-variant);
+    background-color: var(--md-sys-color-surface-variant);
+
+    &::before {
+      content: "";
+      width: 13px;
+      height: 4px;
+      border-block: 2px solid currentColor;
+      transform: rotate(-45deg);
+    }
+  }
+
+  :is(.swal2-title, .popup-resize):focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: -3px;
+  }
+}

@@ -57,14 +57,12 @@ export class Materialbox extends Component<MaterialboxOptions> {
   private originInlineStyles: string;
   private placeholder: HTMLElement;
   private _changedAncestorList: HTMLElement[];
-  private newHeight: number;
-  private newWidth: number;
   private windowWidth: number;
   private windowHeight: number;
-  private attrWidth: string;
-  private attrHeight: string;
   private _overlay: HTMLElement;
   private _photoCaption: HTMLElement;
+  /** Opening notification to cancel if scrolling closes the image early. */
+  private _openTimer?: number;
 
   constructor(el: HTMLElement, options: Partial<MaterialboxOptions>) {
     super(el, options, Materialbox);
@@ -152,9 +150,17 @@ export class Materialbox extends Component<MaterialboxOptions> {
   };
 
   private _handleMaterialboxToggle = () => {
-    // If already modal, return to original
-    if (this.doneAnimating === false || (this.overlayActive && this.doneAnimating)) this.close();
-    else this.open();
+    // Keep repeated clicks from scheduling overlapping transitions
+    if (this.doneAnimating) {
+      // Toggle the current image
+      if (this.overlayActive) {
+        // Return to the thumbnail
+        this.close();
+      } else {
+        // Enlarge the thumbnail
+        this.open();
+      }
+    }
   };
 
   private _handleWindowScroll = () => {
@@ -182,14 +188,6 @@ export class Materialbox extends Component<MaterialboxOptions> {
     }
   }
 
-  private _offset(el: HTMLElement) {
-    const box = el.getBoundingClientRect();
-    const docElem = document.documentElement;
-    return {
-      top: box.top + window.scrollY - docElem.clientTop,
-      left: box.left + window.scrollX - docElem.clientLeft
-    };
-  }
   private _updateVars(): void {
     this.windowWidth = window.innerWidth;
     this.windowHeight = window.innerHeight;
@@ -197,101 +195,108 @@ export class Materialbox extends Component<MaterialboxOptions> {
   }
 
   // Image
+  /** Start at the rendered thumbnail before moving to the center of the viewport. */
   private _animateImageIn(): void {
-    this.el.style.maxHeight = this.newHeight.toString() + 'px';
-    this.el.style.maxWidth = this.newWidth.toString() + 'px';
+    // Use the configured opening time for both movement and resizing
     const duration = this.options.inDuration;
-    // from
-    this.el.style.transition = 'none';
-    this.el.style.height = this.originalHeight + 'px';
-    this.el.style.width = this.originalWidth + 'px';
-    setTimeout(() => {
-      // easeOutQuad
-      this.el.style.transition = `height ${duration}ms ease,
-        width ${duration}ms ease,
-        left ${duration}ms ease,
-        top ${duration}ms ease
-      `;
-      // to
-      this.el.style.height = this.newHeight + 'px';
-      this.el.style.width = this.newWidth + 'px';
-      this.el.style.left =
-        Utils.getDocumentScrollLeft() +
-        this.windowWidth / 2 -
-        this._offset(this.placeholder).left -
-        this.newWidth / 2 +
-        'px';
 
-      this.el.style.top =
-        Utils.getDocumentScrollTop() +
-        this.windowHeight / 2 -
-        this._offset(this.placeholder).top -
-        this.newHeight / 2 +
-        'px';
-    }, 1);
-
-    setTimeout(() => {
-      this.doneAnimating = true;
-      if (typeof this.options.onOpenEnd === 'function') this.options.onOpenEnd.call(this, this.el);
-    }, duration);
-
-    /*
-    anim({
-      targets: this.el, // image
-      height: [this.originalHeight, this.newHeight],
-      width: [this.originalWidth, this.newWidth],
-      left:
-        Utils.getDocumentScrollLeft() +
-        this.windowWidth / 2 -
-        this._offset(this.placeholder).left -
-        this.newWidth / 2,
-      top:
-        Utils.getDocumentScrollTop() +
-        this.windowHeight / 2 -
-        this._offset(this.placeholder).top -
-        this.newHeight / 2,
-
-      duration: this.options.inDuration,
-      easing: 'easeOutQuad',
-      complete: () => {
-        this.doneAnimating = true;
-        if (typeof this.options.onOpenEnd === 'function') this.options.onOpenEnd.call(this, this.el);
-      }
+    // Establish an explicit starting rectangle for all four transition properties
+    Object.assign(this.el.style, {
+      transition: 'none',
+      maxHeight: 'none',
+      maxWidth: 'none',
+      height: this.originalHeight + 'px',
+      width: this.originalWidth + 'px',
+      left: '0px',
+      top: '0px'
     });
-    */
-  }
-  private _animateImageOut(): void {
-    const duration = this.options.outDuration;
-    // easeOutQuad
-    this.el.style.transition = `height ${duration}ms ease,
-      width ${duration}ms ease,
-      left ${duration}ms ease,
-      top ${duration}ms ease
-    `;
-    // to
-    this.el.style.height = this.originalWidth + 'px';
-    this.el.style.width = this.originalWidth + 'px';
-    this.el.style.left = '0';
-    this.el.style.top = '0';
-    setTimeout(() => {
-      this.placeholder.style.height = '';
-      this.placeholder.style.width = '';
-      this.placeholder.style.position = '';
-      this.placeholder.style.top = '';
-      this.placeholder.style.left = '';
-      // Revert to width or height attribute
-      if (this.attrWidth) this.el.setAttribute('width', this.attrWidth.toString());
-      if (this.attrHeight) this.el.setAttribute('height', this.attrHeight.toString());
-      this.el.removeAttribute('style');
-      if (this.originInlineStyles) this.el.setAttribute('style', this.originInlineStyles);
-      // Remove class
-      this.el.classList.remove('active');
+
+    // Commit the starting layout and measure its position relative to the viewport
+    const origin = this.el.getBoundingClientRect();
+
+    // Fit either orientation within the viewport using a single scale factor
+    const scale = 0.9 * Math.min(this.windowWidth / this.originalWidth, this.windowHeight / this.originalHeight);
+
+    // Keep the width proportional to the thumbnail
+    const width = this.originalWidth * scale;
+
+    // Keep the height proportional to the thumbnail
+    const height = this.originalHeight * scale;
+
+    // Move and resize together from the first frame
+    Object.assign(this.el.style, {
+      transition: this._imageTransition(duration),
+      height: height + 'px',
+      width: width + 'px',
+      left: (this.windowWidth - width) / 2 - origin.left + 'px',
+      top: (this.windowHeight - height) / 2 - origin.top + 'px'
+    });
+
+    // Notify listeners once the image has reached the center
+    this._openTimer = window.setTimeout(() => {
+      // Allow another interaction
       this.doneAnimating = true;
-      // Remove overflow overrides on ancestors
-      this._changedAncestorList.forEach((anchestor) => (anchestor.style.overflow = ''));
-      // onCloseEnd callback
-      if (typeof this.options.onCloseEnd === 'function')
-        this.options.onCloseEnd.call(this, this.el);
+
+      // Report the completed opening
+      this.options.onOpenEnd?.call(this, this.el);
+    }, duration);
+  }
+
+  /** Keep position and size on the same easing curve in both directions. */
+  private _imageTransition(duration: number): string {
+    // Apply the same timing to each edge
+    const transition = ['height', 'width', 'left', 'top']
+      .map(property => `${property} ${duration}ms ease`)
+      .join(', ');
+
+    // Return result
+    return transition;
+  }
+
+  private _animateImageOut(): void {
+    // Cancel a pending opening callback during an interrupted transition
+    window.clearTimeout(this._openTimer);
+
+    // Use the closing duration for the entire return to the thumbnail
+    const duration = this.options.outDuration;
+
+    // Restore both measured dimensions to preserve the original aspect ratio
+    Object.assign(this.el.style, {
+      transition: this._imageTransition(duration),
+      height: this.originalHeight + 'px',
+      width: this.originalWidth + 'px',
+      left: '0px',
+      top: '0px'
+    });
+
+    // Restore the original document flow after the transition
+    setTimeout(() => {
+      // Release the placeholder dimensions and offsets
+      for (const property of ['height', 'width', 'position', 'top', 'left']) {
+        // Remove only properties used by the animation
+        this.placeholder.style.removeProperty(property);
+      }
+
+      // Restore inline styles without changing width or height attributes
+      if (this.originInlineStyles === null) {
+        // Leave an originally unstyled image untouched
+        this.el.removeAttribute('style');
+      } else {
+        // Restore the authored appearance
+        this.el.setAttribute('style', this.originInlineStyles);
+      }
+
+      // Restore the thumbnail cursor
+      this.el.classList.remove('active');
+
+      // Allow the next interaction
+      this.doneAnimating = true;
+
+      // Release the ancestor overflow overrides
+      this._changedAncestorList.forEach(ancestor => ancestor.style.removeProperty('overflow'));
+
+      // Notify listeners after the thumbnail has been restored
+      this.options.onCloseEnd?.call(this, this.el);
     }, duration);
   }
 
@@ -365,61 +370,71 @@ export class Materialbox extends Component<MaterialboxOptions> {
    * Open materialbox.
    */
   open = () => {
+    // Measure the viewport and refresh the caption
     this._updateVars();
-    this.originalWidth = this.el.getBoundingClientRect().width;
-    this.originalHeight = this.el.getBoundingClientRect().height;
-    // Set states
+
+    // Capture the thumbnail before taking it out of the document flow
+    const thumbnail = this.el.getBoundingClientRect();
+
+    // Retain the rendered width for responsive images
+    this.originalWidth = thumbnail.width;
+
+    // Retain the independent height for non-square images
+    this.originalHeight = thumbnail.height;
+
+    // Mark the transition as active
     this.doneAnimating = false;
+
+    // Show the zoom-out cursor
     this.el.classList.add('active');
+
+    // Track the open overlay
     this.overlayActive = true;
-    // onOpenStart callback
-    if (typeof this.options.onOpenStart === 'function')
-      this.options.onOpenStart.call(this, this.el);
-    // Set positioning for placeholder
-    this.placeholder.style.width = this.placeholder.getBoundingClientRect().width + 'px';
-    this.placeholder.style.height = this.placeholder.getBoundingClientRect().height + 'px';
-    this.placeholder.style.position = 'relative';
-    this.placeholder.style.top = '0';
-    this.placeholder.style.left = '0';
+
+    // Report the start of the transition
+    this.options.onOpenStart?.call(this, this.el);
+
+    // Measure the space occupied by the thumbnail
+    const bounds = this.placeholder.getBoundingClientRect();
+
+    // Keep the page in place while the image is enlarged
+    Object.assign(this.placeholder.style, {
+      width: bounds.width + 'px',
+      height: bounds.height + 'px',
+      position: 'relative',
+      top: '0px',
+      left: '0px'
+    });
+
+    // Let the image extend beyond its container
     this._makeAncestorsOverflowVisible();
-    // Set css on origin
-    this.el.style.position = 'absolute';
-    this.el.style.zIndex = '1000';
-    this.el.style.willChange = 'left, top, width, height';
-    // Change from width or height attribute to css
-    this.attrWidth = this.el.getAttribute('width');
-    this.attrHeight = this.el.getAttribute('height');
-    if (this.attrWidth) {
-      this.el.style.width = this.attrWidth + 'px';
-      this.el.removeAttribute('width');
-    }
-    if (this.attrHeight) {
-      this.el.style.width = this.attrHeight + 'px';
-      this.el.removeAttribute('height');
-    }
+
+    // Position the image above the backdrop
+    Object.assign(this.el.style, {
+      position: 'absolute',
+      zIndex: '1000',
+      willChange: 'left, top, width, height'
+    });
+
+    // Place the overlay behind the image
     this._addOverlay();
-    // Add and animate caption if it exists
-    if (this.caption !== '') this._addCaption();
-    // Resize Image
-    const widthPercent = this.originalWidth / this.windowWidth;
-    const heightPercent = this.originalHeight / this.windowHeight;
-    this.newWidth = 0;
-    this.newHeight = 0;
-    if (widthPercent > heightPercent) {
-      // Width first
-      const ratio = this.originalHeight / this.originalWidth;
-      this.newWidth = this.windowWidth * 0.9;
-      this.newHeight = this.windowWidth * 0.9 * ratio;
-    } else {
-      // Height first
-      const ratio = this.originalWidth / this.originalHeight;
-      this.newWidth = this.windowHeight * 0.9 * ratio;
-      this.newHeight = this.windowHeight * 0.9;
+
+    // Check for a caption
+    if (this.caption !== '') {
+      // Show the supplied text
+      this._addCaption();
     }
+
+    // Animate from the thumbnail into the viewport
     this._animateImageIn();
-    // Handle Exit triggers
+
+    // Dismiss when the page moves
     window.addEventListener('scroll', this._handleWindowScroll);
+
+    // Dismiss when the viewport changes
     window.addEventListener('resize', this._handleWindowResize);
+
+    // Listen for the keyboard dismissal
     window.addEventListener('keyup', this._handleWindowEscape);
   };
 

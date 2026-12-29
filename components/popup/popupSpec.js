@@ -34,6 +34,120 @@ describe('Popup', function () {
     style.remove();
   });
 
+  // Preserve delegated listeners and the distinction between dismissal and replacement
+  it('mounts a floating card inside its target and reports dismissal', async function () {
+    // Scope the card to an existing application panel
+    const target = document.createElement('section');
+
+    // Connect the target before showing the popover
+    document.body.append(target);
+
+    // Observe normal dismissal
+    const dismissed = jasmine.createSpy('dismissed');
+
+    // Resolve only after the open callback has fired
+    const opened = Promise.withResolvers();
+
+    // Show an embedded card with interactive content
+    const result = M.Popup.floating({
+      title: 'Reference',
+      target,
+      content: 'Notes',
+      onOpen: opened.resolve,
+      onDismiss: dismissed
+    });
+
+    // Wait for the card to receive its initial bounds
+    const popup = await opened.promise;
+
+    // Keep the mounted card inside its owning panel
+    expect(target.contains(popup)).toBeTrue();
+
+    // Dismiss through the shared close control
+    popup.querySelector('.swal2-close').click();
+
+    // Wait for cleanup
+    await result;
+
+    // Report the dismissal exactly once
+    expect(dismissed).toHaveBeenCalledTimes(1);
+
+    // Release the panel
+    target.remove();
+  });
+
+  // Keep the non-modal surface usable with tall content and keyboard controls
+  it('resizes a floating popup and restores live content on abort', async function () {
+    // Simulate content that exceeds the requested card height
+    const content = document.createElement('div');
+
+    // Keep a deterministic height even before images decode
+    content.style.height = '1100px';
+
+    // Preserve the original placement for the close check
+    trigger.after(content);
+
+    // Keep a separate page lifetime
+    const page = new AbortController();
+
+    // Watch the first position without assuming peer import timing
+    let mounted;
+
+    // Resolve only when the floating host has mounted
+    const ready = new Promise((resolve) => { mounted = resolve; });
+
+    // Open a compact card so that its content must scroll
+    const pending = M.Popup.floating({
+      title: 'Reference',
+      content,
+      bounds: { x: 8, y: 8, width: 260, height: 170 },
+      signal: page.signal,
+      onBoundsChange: mounted
+    });
+
+    // Always release the fixture on failure
+    try {
+      // Wait until the DOM is measurable
+      await ready;
+
+      // Inspect the mounted host
+      const host = content.closest('.popup-floating');
+
+      // Locate the visible grip
+      const grip = host.querySelector('.popup-resize');
+
+      // Require scrolling inside the body
+      expect(content.parentElement.scrollHeight).toBeGreaterThan(content.parentElement.clientHeight);
+
+      // Keep the entire grip reachable
+      expect(grip.getBoundingClientRect().bottom).toBeLessThanOrEqual(host.getBoundingClientRect().bottom);
+
+      // Grow the dialog by a keyboard step
+      grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+
+      // Keep the anchored width and height independent
+      expect(host.offsetHeight).toBe(186);
+
+      // End this visit
+      page.abort();
+
+      // Wait for dismissal
+      await pending;
+
+      // Allow SweetAlert to finish its deferred destroy callback
+      await new Promise((resolve) => setTimeout(resolve, 25));
+
+      // Restore the exact content and insertion point
+      expect(trigger.nextElementSibling).toBe(content);
+    } finally {
+      // Cover interrupted assertions
+      page.abort();
+
+      // Remove only this test's element
+      content.remove();
+    }
+  });
+
   async function open(options = {}) {
     let result;
     const el = await new Promise((resolve, reject) => {

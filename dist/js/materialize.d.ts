@@ -665,6 +665,35 @@ declare class Autocomplete extends Component<AutocompleteOptions> {
     selectOptions(ids: []): void;
 }
 
+/**
+ * Pointer and keyboard controls for the non-modal Popup variant.
+ * @package kmaterialize
+ */
+/** CSS pixel coordinates relative to the viewport. */
+interface PopupBounds {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+/** One SweetAlert2 popup can be active at a time. */
+interface FloatingPopupOptions {
+    title: string;
+    /** Plain text or a live element restored to its parent on dismissal. */
+    content: string | HTMLElement;
+    /** Keep a live element inside the scope of its styles and delegated events. */
+    target?: HTMLElement;
+    /** Called after mounting, including when a background editor retains focus. */
+    onOpen?: (popup: HTMLElement) => void;
+    /** Called before dismissal, but not when another dialog replaces the card. */
+    onDismiss?: () => void;
+    bounds?: Partial<PopupBounds>;
+    draggable?: boolean;
+    resizable?: boolean;
+    signal?: AbortSignal;
+    onBoundsChange?: (bounds: PopupBounds) => void;
+}
+
 interface PopupStepConfirmationOptions<T> {
     /** Custom DOM content. Insert user-provided text using textContent. */
     content: HTMLElement;
@@ -707,12 +736,83 @@ declare class Popup {
     private static _load;
     /** Open a dialog and resolve with SweetAlert2's confirmation/dismissal result. */
     static fire<T = unknown>(options?: PopupOptions): Promise<PopupResult<Awaited<T>>>;
+    /**
+     * Open a non-modal, draggable SweetAlert2 card without locking the page.
+     * @param options Content, viewport bounds and optional lifetime.
+     * @returns A promise that settles on dismissal or replacement.
+     */
+    static floating(options: FloatingPopupOptions): Promise<void>;
     /** Run async steps in order, with progress, cancellation and failed-step retry. */
     static steps<T = unknown>(options: PopupStepsOptions<T>): Promise<PopupResult<T[]>>;
     /** Confirm the current dialog, including its validation and preConfirm flow. */
     static clickConfirm(): Promise<void>;
     /** Close the current SweetAlert2 dialog, resolving its pending result. */
     static close(): Promise<void>;
+}
+
+/**
+ * Image Viewer
+ *
+ * Inspect a single image or browse an ordered gallery in a themed popup.
+ * @package kmaterialize
+ */
+/** A gallery entry. The loader is called only when this image becomes active. */
+interface ImageViewerItem {
+    src: string | Blob | ((signal: AbortSignal) => Promise<Blob>);
+    name?: string;
+    alt?: string;
+    title?: string;
+    download?: boolean;
+}
+/** Extensions can add controls for the active image without owning the dialog. */
+interface ImageViewerContext {
+    index: number;
+    source: string | Blob;
+    actions: HTMLElement;
+    status: HTMLElement;
+    signal: AbortSignal;
+    close: () => void;
+}
+/** Open at a zero-based index and optionally bind the gallery to its caller's lifetime. */
+interface ImageViewerOptions {
+    items: readonly ImageViewerItem[];
+    index?: number;
+    signal?: AbortSignal;
+    errorMessage?: string;
+    onReady?: (context: ImageViewerContext) => void | Promise<void>;
+}
+/** A popup with one active image, an accessible toolbar and a scrollable zoom surface. */
+declare class ImageViewer {
+    private readonly _options;
+    /** Stop the previous image's requests, listeners and extensions together. */
+    private _current?;
+    /** Lifetime of controls shared across the gallery. */
+    private readonly _lifetime;
+    /** Index into the gallery supplied by the caller. */
+    private _index;
+    /** Build one independent viewer for each opening. */
+    private constructor();
+    /**
+     * Enhance a strip of thumbnail links, keeping native link behavior for modified clicks.
+     * @param root Element containing the thumbnail anchors in browsing order.
+     * @param options Optional viewer settings and separately authorized originals.
+     * @returns A disposer for the listeners, loading states and any active preview.
+     */
+    static gallery(root: HTMLElement, options?: Omit<ImageViewerOptions, 'index' | 'items'> & {
+        items?: readonly ImageViewerItem[];
+    }): () => void;
+    /** Resolve when the popup closes. A pre-aborted signal skips the popup. */
+    static open(options: ImageViewerOptions): Promise<void>;
+    /** Build only static markup here. All caller-supplied labels are assigned as text. */
+    private _open;
+    /** Integrate native popup controls into the persistent top toolbar. */
+    private _mount;
+    /** Load an image, keeping its URL, action buttons and zoom state together. */
+    private _show;
+    /** Prevent a delayed application callback from closing a replacement dialog. */
+    private _close;
+    /** Stop all work on dismissal or replacement. */
+    private _dispose;
 }
 
 interface LoadingOptions extends BaseOptions$1 {
@@ -1755,14 +1855,12 @@ declare class Materialbox extends Component<MaterialboxOptions> {
     private originInlineStyles;
     private placeholder;
     private _changedAncestorList;
-    private newHeight;
-    private newWidth;
     private windowWidth;
     private windowHeight;
-    private attrWidth;
-    private attrHeight;
     private _overlay;
     private _photoCaption;
+    /** Opening notification to cancel if scrolling closes the image early. */
+    private _openTimer?;
     constructor(el: HTMLElement, options: Partial<MaterialboxOptions>);
     static get defaults(): MaterialboxOptions;
     /**
@@ -1788,9 +1886,11 @@ declare class Materialbox extends Component<MaterialboxOptions> {
     private _handleWindowResize;
     private _handleWindowEscape;
     private _makeAncestorsOverflowVisible;
-    private _offset;
     private _updateVars;
+    /** Start at the rendered thumbnail before moving to the center of the viewport. */
     private _animateImageIn;
+    /** Keep position and size on the same easing curve in both directions. */
+    private _imageTransition;
     private _animateImageOut;
     private _addCaption;
     private _removeCaption;
@@ -2928,6 +3028,12 @@ declare class Toolbar extends Component<ToolbarOptions> {
     private _initSearchInputs;
     _setupEventHandlers(): void;
     _removeEventHandlers(): void;
+    /** Reset value for an explicitly enabled zoom group. */
+    private _initialZoom?;
+    /** Apply a percentage, respecting authored limits and keeping the value visible. */
+    private _setZoom;
+    /** Route native zoom button clicks without intercepting nested groups. */
+    private _handleZoom;
     _handleTrackClick: (e: MouseEvent) => void;
     _handleWindowResize: () => void;
     _moveIndicator(track: HTMLElement, animate: boolean): void;
@@ -4653,5 +4759,5 @@ interface AutoInitOptions {
  */
 declare function AutoInit(context?: HTMLElement, options?: Partial<AutoInitOptions>): void;
 
-export { AirDatepickerField, Alert, AutoInit, Autocomplete, Cards, Carousel, CharacterCounter, Chips, CodeCard, Collapsible, ColorInput, CrazyButton, CrazyLoading, Datepicker, Dropdown, Editor, FileInput, FloatingActionButton, FormSelect, Forms, Gantt, Kanban, Kmcomponent, Loading, LoadingScreenBtn, MaskitoInput, Materialbox, Modal, NavbarAutoHide, NumberInput, OrgChart, OtpInput, Parallax, PasswordInput, Popup, Pushpin, Range, RangeInterval, RichTextarea, ScreenplayEditor, ScriptEditor, ScrollSpy, SearchInput, Sidenav, Slider, Storyboard, Tabs, TapTarget, Timepicker, TinyNavbar, Toast, TomSelectField, Toolbar, Tooltip, Waves, chartPrintLayout, enableCardHandles, enableChartConnections, enableChartGestures, initListChecklist, initMaterialButtons, initNavbarScroll, printChart, toast, version };
-export type { AutoInitOptions, ChartEndpoint, ChartPrintOptions, CodeCardOptions, EditorData, EditorDataSource, EditorEngine, EditorHelpers, EditorOptions, EditorSelectSettings, EditorSpreadsheetColumn, EditorSpreadsheetResult, EditorTemplate, EditorToolbar, GanttDependencyChange, GanttEditAction, GanttOptions, GanttProgressMeter, GanttTask, GanttTaskChange, GanttTone, GanttView, KmcomponentContext, KmcomponentOptions, KmcomponentProperties, KmcomponentProperty, KmcomponentStyles, KmcomponentTemplate, MaskitoInputOptions, NavbarAutoHideOptions, OrgChartAppearance, OrgChartData, OrgChartLink, OrgChartOptions, OrgChartPerson, OrgChartTeam, OtpInputOptions, PopupOptions, PopupResult, PopupStep, PopupStepConfirmationOptions, PopupStepContext, PopupStepsOptions, RangeIntervalOptions, RangeOptions, RichTextareaOptions, ScreenplayBlock, ScreenplayBlockType, ScreenplayDocument, ScreenplayEditorOptions, ScreenplayZoom, ScriptEditorOptions, ScriptEditorSelection, SearchInputOptions, StoryboardOptions, StoryboardShot, TinyNavbarOptions, TinyNavbarPosition, ToastOptions, ToolbarOptions };
+export { AirDatepickerField, Alert, AutoInit, Autocomplete, Cards, Carousel, CharacterCounter, Chips, CodeCard, Collapsible, ColorInput, CrazyButton, CrazyLoading, Datepicker, Dropdown, Editor, FileInput, FloatingActionButton, FormSelect, Forms, Gantt, ImageViewer, Kanban, Kmcomponent, Loading, LoadingScreenBtn, MaskitoInput, Materialbox, Modal, NavbarAutoHide, NumberInput, OrgChart, OtpInput, Parallax, PasswordInput, Popup, Pushpin, Range, RangeInterval, RichTextarea, ScreenplayEditor, ScriptEditor, ScrollSpy, SearchInput, Sidenav, Slider, Storyboard, Tabs, TapTarget, Timepicker, TinyNavbar, Toast, TomSelectField, Toolbar, Tooltip, Waves, chartPrintLayout, enableCardHandles, enableChartConnections, enableChartGestures, initListChecklist, initMaterialButtons, initNavbarScroll, printChart, toast, version };
+export type { AutoInitOptions, ChartEndpoint, ChartPrintOptions, CodeCardOptions, EditorData, EditorDataSource, EditorEngine, EditorHelpers, EditorOptions, EditorSelectSettings, EditorSpreadsheetColumn, EditorSpreadsheetResult, EditorTemplate, EditorToolbar, FloatingPopupOptions, GanttDependencyChange, GanttEditAction, GanttOptions, GanttProgressMeter, GanttTask, GanttTaskChange, GanttTone, GanttView, ImageViewerContext, ImageViewerItem, ImageViewerOptions, KmcomponentContext, KmcomponentOptions, KmcomponentProperties, KmcomponentProperty, KmcomponentStyles, KmcomponentTemplate, MaskitoInputOptions, NavbarAutoHideOptions, OrgChartAppearance, OrgChartData, OrgChartLink, OrgChartOptions, OrgChartPerson, OrgChartTeam, OtpInputOptions, PopupBounds, PopupOptions, PopupResult, PopupStep, PopupStepConfirmationOptions, PopupStepContext, PopupStepsOptions, RangeIntervalOptions, RangeOptions, RichTextareaOptions, ScreenplayBlock, ScreenplayBlockType, ScreenplayDocument, ScreenplayEditorOptions, ScreenplayZoom, ScriptEditorOptions, ScriptEditorSelection, SearchInputOptions, StoryboardOptions, StoryboardShot, TinyNavbarOptions, TinyNavbarPosition, ToastOptions, ToolbarOptions };

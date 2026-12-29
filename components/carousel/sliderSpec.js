@@ -83,7 +83,8 @@ describe('Slider Plugin:', () => {
 
     it("start with 'Slide ' in indicators labels ", () => {
       expect(
-        Array.from(document.querySelectorAll('button')).map((btn) =>
+        // Inspect only the active slider's indicators
+        Array.from(slider.el.querySelectorAll('button')).map((btn) =>
           btn.getAttribute('aria-label').startsWith('Slide ')
         )
       ).toEqual([true, true, true, true]);
@@ -91,7 +92,8 @@ describe('Slider Plugin:', () => {
 
     it('should change index and focus its respective item on indicator click', () => {
       const IDX = 2;
-      document.querySelectorAll('button')[IDX].click();
+      // Avoid unrelated page actions left by earlier fixtures
+      slider.el.querySelectorAll('button')[IDX].click();
       expect(slider.activeIndex).toBe(IDX);
       //expect(document.activeElement).toBe(document.querySelectorAll(".slides > li")[IDX]);
     });

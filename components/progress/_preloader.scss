@@ -414,3 +414,44 @@
   from { opacity: 1; }
   to { opacity: 0; }
 }
+
+/// Determinate progress on a passive label or a clickable icon button.
+.progress-ring {
+  --ring-size: 44px;
+  --ring-width: 3px;
+  --ring-color: var(--md-sys-color-primary);
+  --ring-track: color-mix(in srgb, var(--ring-color) 20%, transparent);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  box-sizing: border-box;
+  flex: none;
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+  font-size: calc(var(--ring-size) * 0.27);
+  font-weight: 600;
+  letter-spacing: 0;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(var(--ring-color) clamp(0%, var(--progress, 0%), 100%), var(--ring-track) 0);
+    mask: radial-gradient(closest-side, transparent calc(100% - var(--ring-width) - 1px), black calc(100% - var(--ring-width)));
+  }
+
+  /// Keep the native action and its accessible label independent of the meter.
+  &.btn.btn-icon {
+    --button-height: var(--ring-size);
+    width: var(--ring-size);
+    height: var(--ring-size);
+    padding: 0;
+    border-radius: 50%;
+    font-size: calc(var(--ring-size) * 0.27);
+    letter-spacing: 0;
+  }
+}

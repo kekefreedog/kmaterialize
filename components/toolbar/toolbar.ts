@@ -33,6 +33,15 @@ export class Toolbar extends Component<ToolbarOptions> {
     // Locate segmented track controls
     this._tracks = Array.from(this.el.querySelectorAll<HTMLElement>('.toolbar-track'));
 
+    // Initialize native zoom groups without taking over application-owned zoom controls
+    if (this.el.matches('.toolbar-zoom[data-zoom]')) {
+      // Use the initial percentage for reset
+      this._initialZoom = Number(this.el.dataset.zoom) || 100;
+
+      // Synchronize the label and bounds on mount
+      this._setZoom(this._initialZoom, false);
+    }
+
     // Delegate all search behavior to the reusable component
     this._initSearchInputs();
 
@@ -118,6 +127,9 @@ export class Toolbar extends Component<ToolbarOptions> {
   }
 
   _setupEventHandlers() {
+    // React only to zoom controls owned by this toolbar
+    this.el.addEventListener('click', this._handleZoom);
+
     // Listen for segmented track selection
     this.el.addEventListener('click', this._handleTrackClick);
 
@@ -126,6 +138,9 @@ export class Toolbar extends Component<ToolbarOptions> {
   }
 
   _removeEventHandlers() {
+    // Release native zoom controls
+    this.el.removeEventListener('click', this._handleZoom);
+
     // Release segmented track selection
     this.el.removeEventListener('click', this._handleTrackClick);
 
@@ -133,15 +148,95 @@ export class Toolbar extends Component<ToolbarOptions> {
     window.removeEventListener('resize', this._handleWindowResize);
   }
 
-  _handleTrackClick = (e: MouseEvent) => {
-    const item = (e.target as HTMLElement).closest('.toolbar-track-item') as HTMLElement;
-    if (!item) return;
-    const track = item.closest('.toolbar-track') as HTMLElement;
-    if (!track || !this._tracks.includes(track)) return;
+  /** Reset value for an explicitly enabled zoom group. */
+  private _initialZoom?: number;
 
-    track.querySelectorAll('.toolbar-track-item.is-active').forEach((el) => el.classList.remove('is-active'));
-    item.classList.add('is-active');
-    this._moveIndicator(track, true);
+  /** Apply a percentage, respecting authored limits and keeping the value visible. */
+  private _setZoom(requested: number, notify: boolean): void {
+    // Default to the same bounds as the standard zoom example
+    const min = Math.max(1, Number(this.el.dataset.zoomMin) || 50);
+
+    // Ensure an inverted range cannot produce an invalid percentage
+    const max = Math.max(min, Number(this.el.dataset.zoomMax) || 200);
+
+    // Clamp the requested percentage
+    const value = Math.max(min, Math.min(max, requested));
+
+    // Record the current level for subsequent clicks
+    this.el.dataset.zoom = String(value);
+
+    // Update both a passive output and an optional reset button
+    for (const label of this.el.querySelectorAll(':scope > output, :scope > button.toolbar-zoom-reset')) {
+      // Render a stable percentage
+      label.textContent = value + '%';
+    }
+
+    // Keep unavailable actions out of the tab order
+    for (const button of this.el.querySelectorAll<HTMLButtonElement>(':scope > button.toolbar-zoom-out, :scope > button.toolbar-zoom-in')) {
+      // Disable the matching boundary
+      button.disabled = button.classList.contains('toolbar-zoom-out')
+        ? value <= min
+        : value >= max;
+    }
+
+    // Leave the actual canvas or document scaling to the host
+    if (notify) {
+      // Notify the application once per user action
+      this.el.dispatchEvent(new CustomEvent('zoomchange', { bubbles: true, detail: { value } }));
+    }
+  }
+
+  /** Route native zoom button clicks without intercepting nested groups. */
+  private _handleZoom = (event: MouseEvent) => {
+    // Resolve icons to their parent button
+    const button = (event.target as Element).closest('button');
+
+    // Keep existing application handlers in control unless explicitly enabled
+    if (this._initialZoom && button?.parentElement === this.el && !button.disabled) {
+      // Read the latest percentage
+      const value = Number(this.el.dataset.zoom);
+
+      // Use positive whole percentage steps
+      const step = Math.max(1, Math.round(Number(this.el.dataset.zoomStep) || 10));
+
+      // Apply the requested zoom action
+      if (button.classList.contains('toolbar-zoom-in')) {
+        // Enlarge the view
+        this._setZoom(value + step, true);
+      } else if (button.classList.contains('toolbar-zoom-out')) {
+        // Reduce the view
+        this._setZoom(value - step, true);
+      } else if (button.classList.contains('toolbar-zoom-reset')) {
+        // Restore the authored starting value
+        this._setZoom(this._initialZoom, true);
+      }
+    }
+  };
+
+  _handleTrackClick = (e: MouseEvent) => {
+    // Resolve the item and the nearest segmented control
+    const item = (e.target as HTMLElement).closest<HTMLElement>('.toolbar-track-item');
+
+    // Ignore clicks outside this toolbar's controls
+    const track = item?.closest<HTMLElement>('.toolbar-track');
+
+    // Preserve native disabled behavior and nested toolbars
+    if (track && this._tracks.includes(track) && track.closest('.toolbar') === this.el && !item.matches(':disabled, [aria-disabled=true]')) {
+      // Keep visual and accessible selection synchronized
+      track.querySelectorAll<HTMLElement>('.toolbar-track-item').forEach((button) => {
+        // Select the clicked item only
+        button.classList.toggle('is-active', button === item);
+
+        // Update opted-in toggle semantics
+        if (button.hasAttribute('aria-pressed')) {
+          // Expose the new state to assistive technology
+          button.setAttribute('aria-pressed', String(button === item));
+        }
+      });
+
+      // Animate the indicator to the selected item
+      this._moveIndicator(track, true);
+    }
   };
 
   _handleWindowResize = () => {
