@@ -466,6 +466,7 @@ textarea {
       > span { display: inline-block; padding: 0 3px; }
     }
   }
+  > .ts-wrapper:where(.focus) ~ .input-outline,
   > input:focus:not([readonly]) ~ .input-outline,
   > textarea:focus:not([readonly]) ~ .input-outline {
     border-width: 2px;
@@ -475,6 +476,7 @@ textarea {
   > :is(input, textarea):is(:focus:not([readonly]), :not([placeholder=' ']), :not(:placeholder-shown)) ~ .input-outline > legend {
     max-width: 100%;
   }
+  > .ts-wrapper:where(.disabled) ~ .input-outline,
   > :is(input, textarea):is(:disabled, [readonly]:not(.select-dropdown)) ~ .input-outline {
     border-color: color-mix(in srgb, transparent, var(--md-sys-color-on-surface) 12%);
   }

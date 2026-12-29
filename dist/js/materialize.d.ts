@@ -296,6 +296,83 @@ declare class RichTextarea extends Component<RichTextareaOptions> {
     destroy(): void;
 }
 
+/**
+ * Shared clipboard support for Kmaterialize fields, rendered content and previews.
+ * @package kmaterialize
+ */
+/** HTML includes a plain-text alternative in the same clipboard item. */
+type CopyFormat = 'text' | 'html';
+/** Copy the current value or readable document during a user gesture. */
+declare function copyContent(target: HTMLElement, format?: CopyFormat): Promise<void>;
+
+/**
+ * Iframe Preview
+ *
+ * Render trusted HTML fragments with local copy, open, download and custom actions.
+ * @package kmaterialize
+ */
+/**
+ * Dependances
+ */
+
+/** Controls supplied by the library. */
+type IframePreviewAction = 'copy' | 'open' | 'download';
+/** A custom action receives the mounted preview and its lifetime. */
+interface IframePreviewButton {
+    id: string;
+    label: string;
+    icon: string;
+    onClick: (context: {
+        frame: HTMLIFrameElement;
+        button: HTMLButtonElement;
+        signal: AbortSignal;
+    }) => void | Promise<void>;
+}
+/** Supply trusted markup or embed a template inside the host for AutoInit. */
+interface IframePreviewOptions extends BaseOptions$1 {
+    html: string;
+    title: string;
+    filename: string;
+    copyFormat: CopyFormat;
+    /** Allow embedded data images in this document, keeping network loads disabled. */
+    allowDataImages?: boolean;
+    buttons: readonly (IframePreviewAction | IframePreviewButton)[];
+}
+/** A read-only local document with an optional, ordered toolbar. */
+declare class IframePreview extends Component<IframePreviewOptions> {
+    /** Default icons and accessible names. */
+    private static readonly ACTIONS;
+    /** Preview element available to consumers. */
+    readonly frame: HTMLIFrameElement;
+    /** Authored markup restored on destruction. */
+    private readonly _original;
+    /** Preserve the caller's original class list. */
+    private readonly _addedClass;
+    /** Dispose click and load listeners together. */
+    private readonly _lifetime;
+    /** Dispose tooltips with their buttons. */
+    private readonly _tips;
+    /** Configure a programmatic or declarative preview. */
+    constructor(el: HTMLElement, options?: Partial<IframePreviewOptions>);
+    /** Default control order and document information. */
+    static get defaults(): IframePreviewOptions;
+    /** Enhance a host or collection of hosts. */
+    static init(el: HTMLElement, options?: Partial<IframePreviewOptions>): IframePreview;
+    static init(els: InitElements<MElement>, options?: Partial<IframePreviewOptions>): IframePreview[];
+    /** Resolve the active preview on a host. */
+    static getInstance(el: HTMLElement): IframePreview;
+    /** Release generated elements and restore the original template. */
+    destroy(): void;
+    /** Build a local preview with one optional action group. */
+    private _mount;
+    /** Build an accessible, rounded control for a named or custom action. */
+    private _button;
+    /** Dispatch built-in and custom actions and notify the host of the outcome. */
+    private _run;
+    /** Hand a standalone HTML file to the browser without a server round trip. */
+    private _export;
+}
+
 /** Display source code with optional syntax highlighting and clipboard controls. */
 interface CodeCardOptions extends BaseOptions$1 {
     code: string;
@@ -813,6 +890,247 @@ declare class ImageViewer {
     private _close;
     /** Stop all work on dismissal or replacement. */
     private _dispose;
+}
+
+/**
+ * Cookie preferences
+ *
+ * Collect optional choices without loading third-party services.
+ * @package   kmaterialize
+ * @author    kekefreedog <kevin.zarshenas@gmail.com>
+ * @copyright 2026 Kévin Zarshenas
+ */
+/**
+ * Manage one set of optional cookie purposes per storage key.
+ * @package kmaterialize
+ */
+declare class CookieConsent {
+    /** Private Parameters
+     ******************************************************
+     */
+    /** Current owner of each key on this page. */
+    private static readonly _instances;
+    /** Unique association for each language field and its floating label. */
+    private static _nextPickerId;
+    /** Native control remains usable until the optional peer loads. */
+    private _picker?;
+    /** Only the dialog owns this enhancement, including during AutoInit. */
+    private _languageField?;
+    /** Restore focus behavior after Tom Select's queued focus tasks. */
+    private _pickerTimer?;
+    /** Language picker setup for the current opening, including native fallback. */
+    ready: Promise<void>;
+    /** Validated application settings. */
+    private readonly _options;
+    /** One switch per purpose in display order. */
+    private readonly _inputs;
+    /** Native focus containment and Escape handling. */
+    private readonly _dialog?;
+    /** Resolved labels without any user preferences. */
+    private _copy;
+    /** Update text in place to preserve input focus and unconfirmed selections. */
+    private _translate?;
+    /** Storage selected for the lifetime of this instance. */
+    private _storage;
+    /** Last confirmed choices, including explicit refusals. */
+    private _choices;
+    /** Scheduled expiry check for long-running pages. */
+    private _timer?;
+    /** Normalized storage key. */
+    private readonly _key;
+    /** Configured lifetime in milliseconds. */
+    private readonly _lifetime;
+    /**
+     * Prepare a dialog without mounting it on returning visits.
+     * @param options Application purposes and presentation
+     */
+    private constructor();
+    /** Public Static Methods
+     ******************************************************
+     */
+    /**
+     * Restore choices and prompt only when a decision is missing.
+     * @param options Optional purposes, copy and persistence settings
+     * @returns {CookieConsent} Active preferences controller
+     */
+    static init(options: CookieConsentOptions): CookieConsent;
+    /** Public Methods
+     ******************************************************
+     */
+    /**
+     * Read the last explicit decision.
+     * @returns {CookiePreferences | null} Frozen choices or null before a decision
+     */
+    get preferences(): CookiePreferences | null;
+    /**
+     * Read the active language after regional and configured fallbacks.
+     * @returns {string} Normalized language tag
+     */
+    get language(): string;
+    /**
+     * Update displayed text without committing or discarding edits.
+     * @param language Language tag supplied by the host or picker
+     * @returns {void}
+     */
+    setLanguage(language: string): void;
+    /**
+     * Open the dialog with the last confirmed choices.
+     * @returns {void}
+     */
+    open(): void;
+    /**
+     * Dismiss the dialog without changing preferences.
+     * @returns {void}
+     */
+    close(): void;
+    /**
+     * Confirm all optional purposes from an explicit user action.
+     * @returns {void}
+     */
+    acceptAll(): void;
+    /**
+     * Refuse all optional purposes from an explicit user action.
+     * @returns {void}
+     */
+    rejectAll(): void;
+    /**
+     * Confirm an explicit selection from a framework-owned interface.
+     * @param choices Complete map of configured optional purposes
+     * @returns {void}
+     */
+    save(choices: CookiePreferences): void;
+    /**
+     * Clear this decision and turn off optional services.
+     * @returns {void}
+     */
+    reset(): void;
+    /**
+     * Release the dialog and listeners without changing storage.
+     * @returns {void}
+     */
+    destroy(): void;
+    /** Private Methods | Persistence
+     ******************************************************
+     */
+    /**
+     * Connect a synchronous application store or the browser's local storage.
+     * @returns {void}
+     */
+    private _start;
+    /**
+     * Validate both restored data and externally supplied choices.
+     * @param choices Candidate preference map
+     * @returns {boolean} Whether all purposes have an explicit boolean decision
+     */
+    private _validChoices;
+    /** Read the latest value after another tab changes or clears storage. */
+    private readonly _onStorage;
+    /**
+     * Accept only complete, unexpired choices for the current purposes.
+     * @param source Reason for this snapshot
+     * @returns {void}
+     */
+    private _restore;
+    /**
+     * Replace the stored decision after an explicit action.
+     * @param action Confirmed user action
+     * @param choices Optional selection from the host
+     * @returns {void}
+     */
+    private _save;
+    /**
+     * Forget this site's decision when storage is available.
+     * @returns {void}
+     */
+    private _removeStored;
+    /**
+     * Publish one frozen snapshot and schedule its expiry.
+     * @param record Decision to apply or null to disable all optional services
+     * @param persisted Whether the store retained this decision
+     * @param source Origin of the decision
+     * @returns {void}
+     */
+    private _apply;
+    /**
+     * Split long lifetimes into delays supported by browser timers.
+     * @param deadline Expiration timestamp
+     * @param persisted Whether to recheck storage at expiry
+     * @returns {void}
+     */
+    private _expireAt;
+    /** Private Methods | Dialog
+     ******************************************************
+     */
+    /**
+     * Enhance the mounted language selector through the shared Materialize adapter.
+     * @param picker Native selector associated with the localized label
+     * @returns {Promise<void>} Completion of enhancement or native fallback
+     */
+    private _enhancePicker;
+    /**
+     * Build the dialog from plain text and native Materialize controls.
+     * @param dialog Native client-side dialog
+     * @returns {void}
+     */
+    private _render;
+}
+/** One optional purpose with a stable identifier and user-facing explanation. */
+interface CookieCategory {
+    id: string;
+    label: string;
+    description: string;
+}
+/** Localizable copy, rendered as plain text. */
+interface CookieConsentLabels {
+    title: string;
+    description: string;
+    policy: string;
+    essential: string;
+    alwaysOn: string;
+    reject: string;
+    accept: string;
+    save: string;
+    close: string;
+    language?: string;
+}
+/** Partial translations for one language or region. */
+interface CookieTranslation {
+    name?: string;
+    labels?: Partial<CookieConsentLabels>;
+    categories?: Record<string, Partial<Pick<CookieCategory, 'label' | 'description'>>>;
+}
+/** Synchronous adapter compatible with the browser Storage interface. */
+type CookieConsentStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+/** Reason for an application fallback. */
+type CookieFallbackReason = 'ssr' | 'language' | 'dialog' | 'tom-select' | 'storage-read' | 'storage-write' | 'storage-remove';
+/** Action that closed a visible dialog. */
+type CookieCloseReason = 'dismiss' | 'accept' | 'reject' | 'save' | 'reset' | 'sync' | 'expire' | 'destroy';
+/** Only explicit choices for optional categories appear in this snapshot. */
+type CookiePreferences = Readonly<Record<string, boolean>>;
+/** Options for a single site or application. */
+interface CookieConsentOptions {
+    categories: readonly CookieCategory[];
+    language?: string;
+    fallbackLanguage?: string;
+    showLanguageSelector?: boolean;
+    translations?: Record<string, CookieTranslation>;
+    labels?: Partial<CookieConsentLabels>;
+    policyUrl?: string;
+    storageKey?: string;
+    storage?: CookieConsentStorage | null;
+    version?: string;
+    maxAgeDays?: number;
+    autoOpen?: boolean;
+    onOpen?: (controller: CookieConsent) => void;
+    onClose?: (reason: CookieCloseReason) => void;
+    onLanguageChange?: (language: string) => void;
+    onAccept?: (choices: CookiePreferences, persisted: boolean) => void;
+    onReject?: (choices: CookiePreferences, persisted: boolean) => void;
+    onSave?: (choices: CookiePreferences, persisted: boolean) => void;
+    onReset?: () => void;
+    onFallback?: (reason: CookieFallbackReason, controller: CookieConsent, error?: unknown) => void;
+    /** Called on initialization, save, reset, expiry and updates in other tabs. */
+    onChange?: (choices: CookiePreferences | null, persisted: boolean) => void;
 }
 
 interface LoadingOptions extends BaseOptions$1 {
@@ -2285,6 +2603,10 @@ declare class Tabs extends Component<TabsOptions> {
     _tabsCarousel: Carousel;
     _activeTabLink: HTMLAnchorElement | null;
     _content: HTMLElement;
+    /** Optional edge tabs occupy part of the scrollable strip. */
+    private _frozenLeft;
+    private _frozenRight;
+    private _tabObserver?;
     constructor(el: HTMLElement, options: Partial<TabsOptions>);
     static get defaults(): TabsOptions;
     /**
@@ -2307,7 +2629,16 @@ declare class Tabs extends Component<TabsOptions> {
     get index(): number;
     _setupEventHandlers(): void;
     _removeEventHandlers(): void;
+    /** Keep native trackpad scrolling and support a vertical mouse wheel. */
+    private _handleWheel;
+    /** Keep the selected tab visible when the strip changes width. */
     _handleWindowResize: () => void;
+    /** Keep the native underline on a stationary edge while the strip scrolls. */
+    private _handleFrozenScroll;
+    /** Reveal keyboard focus even before the user activates the link. */
+    private _handleTabFocus;
+    /** Scroll the minimum distance needed to clear both frozen edges. */
+    private _revealTab;
     _handleTabClick: (e: MouseEvent) => void;
     _createIndicator(): void;
     _setupActiveTabLink(): void;
@@ -2316,6 +2647,8 @@ declare class Tabs extends Component<TabsOptions> {
     _setupNormalTabs(): void;
     _teardownNormalTabs(): void;
     _setTabsAndTabWidth(): void;
+    /** Sticky list items become the offset parent of their links. */
+    private _positionIndicator;
     _calcRightPos(el: HTMLElement): number;
     _calcLeftPos(el: HTMLElement): number;
     /**
@@ -4720,6 +5053,7 @@ interface AutoInitOptions {
     MaskitoInput?: Partial<MaskitoInputOptions>;
     RichTextarea?: Partial<RichTextareaOptions>;
     CodeCard?: Partial<CodeCardOptions>;
+    IframePreview?: Partial<IframePreviewOptions>;
     Loading?: Partial<LoadingOptions>;
     Alert?: Partial<AlertOptions>;
     Kanban?: Partial<KanbanOptions>;
@@ -4759,5 +5093,5 @@ interface AutoInitOptions {
  */
 declare function AutoInit(context?: HTMLElement, options?: Partial<AutoInitOptions>): void;
 
-export { AirDatepickerField, Alert, AutoInit, Autocomplete, Cards, Carousel, CharacterCounter, Chips, CodeCard, Collapsible, ColorInput, CrazyButton, CrazyLoading, Datepicker, Dropdown, Editor, FileInput, FloatingActionButton, FormSelect, Forms, Gantt, ImageViewer, Kanban, Kmcomponent, Loading, LoadingScreenBtn, MaskitoInput, Materialbox, Modal, NavbarAutoHide, NumberInput, OrgChart, OtpInput, Parallax, PasswordInput, Popup, Pushpin, Range, RangeInterval, RichTextarea, ScreenplayEditor, ScriptEditor, ScrollSpy, SearchInput, Sidenav, Slider, Storyboard, Tabs, TapTarget, Timepicker, TinyNavbar, Toast, TomSelectField, Toolbar, Tooltip, Waves, chartPrintLayout, enableCardHandles, enableChartConnections, enableChartGestures, initListChecklist, initMaterialButtons, initNavbarScroll, printChart, toast, version };
-export type { AutoInitOptions, ChartEndpoint, ChartPrintOptions, CodeCardOptions, EditorData, EditorDataSource, EditorEngine, EditorHelpers, EditorOptions, EditorSelectSettings, EditorSpreadsheetColumn, EditorSpreadsheetResult, EditorTemplate, EditorToolbar, FloatingPopupOptions, GanttDependencyChange, GanttEditAction, GanttOptions, GanttProgressMeter, GanttTask, GanttTaskChange, GanttTone, GanttView, ImageViewerContext, ImageViewerItem, ImageViewerOptions, KmcomponentContext, KmcomponentOptions, KmcomponentProperties, KmcomponentProperty, KmcomponentStyles, KmcomponentTemplate, MaskitoInputOptions, NavbarAutoHideOptions, OrgChartAppearance, OrgChartData, OrgChartLink, OrgChartOptions, OrgChartPerson, OrgChartTeam, OtpInputOptions, PopupBounds, PopupOptions, PopupResult, PopupStep, PopupStepConfirmationOptions, PopupStepContext, PopupStepsOptions, RangeIntervalOptions, RangeOptions, RichTextareaOptions, ScreenplayBlock, ScreenplayBlockType, ScreenplayDocument, ScreenplayEditorOptions, ScreenplayZoom, ScriptEditorOptions, ScriptEditorSelection, SearchInputOptions, StoryboardOptions, StoryboardShot, TinyNavbarOptions, TinyNavbarPosition, ToastOptions, ToolbarOptions };
+export { AirDatepickerField, Alert, AutoInit, Autocomplete, Cards, Carousel, CharacterCounter, Chips, CodeCard, Collapsible, ColorInput, CookieConsent, CrazyButton, CrazyLoading, Datepicker, Dropdown, Editor, FileInput, FloatingActionButton, FormSelect, Forms, Gantt, IframePreview, ImageViewer, Kanban, Kmcomponent, Loading, LoadingScreenBtn, MaskitoInput, Materialbox, Modal, NavbarAutoHide, NumberInput, OrgChart, OtpInput, Parallax, PasswordInput, Popup, Pushpin, Range, RangeInterval, RichTextarea, ScreenplayEditor, ScriptEditor, ScrollSpy, SearchInput, Sidenav, Slider, Storyboard, Tabs, TapTarget, Timepicker, TinyNavbar, Toast, TomSelectField, Toolbar, Tooltip, Waves, chartPrintLayout, copyContent, enableCardHandles, enableChartConnections, enableChartGestures, initListChecklist, initMaterialButtons, initNavbarScroll, printChart, toast, version };
+export type { AutoInitOptions, ChartEndpoint, ChartPrintOptions, CodeCardOptions, CookieCategory, CookieCloseReason, CookieConsentLabels, CookieConsentOptions, CookieConsentStorage, CookieFallbackReason, CookiePreferences, CookieTranslation, CopyFormat, EditorData, EditorDataSource, EditorEngine, EditorHelpers, EditorOptions, EditorSelectSettings, EditorSpreadsheetColumn, EditorSpreadsheetResult, EditorTemplate, EditorToolbar, FloatingPopupOptions, GanttDependencyChange, GanttEditAction, GanttOptions, GanttProgressMeter, GanttTask, GanttTaskChange, GanttTone, GanttView, IframePreviewAction, IframePreviewButton, IframePreviewOptions, ImageViewerContext, ImageViewerItem, ImageViewerOptions, KmcomponentContext, KmcomponentOptions, KmcomponentProperties, KmcomponentProperty, KmcomponentStyles, KmcomponentTemplate, MaskitoInputOptions, NavbarAutoHideOptions, OrgChartAppearance, OrgChartData, OrgChartLink, OrgChartOptions, OrgChartPerson, OrgChartTeam, OtpInputOptions, PopupBounds, PopupOptions, PopupResult, PopupStep, PopupStepConfirmationOptions, PopupStepContext, PopupStepsOptions, RangeIntervalOptions, RangeOptions, RichTextareaOptions, ScreenplayBlock, ScreenplayBlockType, ScreenplayDocument, ScreenplayEditorOptions, ScreenplayZoom, ScriptEditorOptions, ScriptEditorSelection, SearchInputOptions, StoryboardOptions, StoryboardShot, TinyNavbarOptions, TinyNavbarPosition, ToastOptions, ToolbarOptions };

@@ -43,6 +43,11 @@ export class Tabs extends Component<TabsOptions> {
   _activeTabLink: HTMLAnchorElement | null;
   _content: HTMLElement;
 
+  /** Optional edge tabs occupy part of the scrollable strip. */
+  private _frozenLeft: HTMLElement | null;
+  private _frozenRight: HTMLElement | null;
+  private _tabObserver?: ResizeObserver;
+
   constructor(el: HTMLElement, options: Partial<TabsOptions>) {
     super(el, options, Tabs);
     this.el['M_Tabs'] = this;
@@ -62,6 +67,12 @@ export class Tabs extends Component<TabsOptions> {
     } else {
       this._setupNormalTabs();
     }
+    // Resolve the optional edge tabs before measuring the selected link
+    this._frozenLeft = this.el.querySelector(':scope > .tab.tab-freeze-left');
+
+    // Keep both edges independent
+    this._frozenRight = this.el.querySelector(':scope > .tab.tab-freeze-right');
+
     // Setup tabs indicator after content to ensure accurate widths
     this._setTabsAndTabWidth();
     this._createIndicator();
@@ -121,28 +132,131 @@ export class Tabs extends Component<TabsOptions> {
   _setupEventHandlers() {
     window.addEventListener('resize', this._handleWindowResize);
     this.el.addEventListener('click', this._handleTabClick);
-    // map vertical scrolling to horizontal scrolling because no scrollbar is shown on desktop
-    this.el.addEventListener('wheel', (event) => {
-      if (event.deltaY !== 0) {
-        event.preventDefault();
-        this.el.scrollLeft += event.deltaY * 1;
+    // Map vertical scrolling to the horizontal tab bar
+    this.el.addEventListener('wheel', this._handleWheel);
+
+    // Keep ordinary tab bars free of frozen-tab listeners
+    if (this._frozenLeft || this._frozenRight) {
+      // Follow a frozen selection while its siblings move
+      this.el.addEventListener('scroll', this._handleFrozenScroll, { passive: true });
+
+      // Reveal keyboard focus before it passes behind a frozen tab
+      this.el.addEventListener('focusin', this._handleTabFocus);
+
+      // Account for font loads and container resizes without a window resize
+      if (typeof ResizeObserver !== 'undefined') {
+        // Reuse the normal geometry update
+        this._tabObserver = new ResizeObserver(this._handleWindowResize);
+
+        // Watch the strip and its tab widths
+        this._tabObserver.observe(this.el);
+
+        // Track the labels that determine the selected tab's position
+        this._tabLinks.forEach((link) => this._tabObserver.observe(link));
       }
-    });
+    }
   }
 
   _removeEventHandlers() {
     window.removeEventListener('resize', this._handleWindowResize);
     this.el.removeEventListener('click', this._handleTabClick);
+
+    // Release scroll and focus listeners before reinitialization
+    this.el.removeEventListener('wheel', this._handleWheel);
+
+    // Stop following a frozen selection
+    this.el.removeEventListener('scroll', this._handleFrozenScroll);
+
+    // Stop revealing focused links
+    this.el.removeEventListener('focusin', this._handleTabFocus);
+
+    // Release observed elements
+    this._tabObserver?.disconnect();
   }
 
-  _handleWindowResize = () => {
-    if (!this._activeTabLink || !this._indicator) return;
-    this._setTabsAndTabWidth();
-    if (this._tabWidth !== 0 && this._tabsWidth !== 0) {
-      this._indicator.style.left = this._calcLeftPos(this._activeTabLink) + 'px';
-      this._indicator.style.right = this._calcRightPos(this._activeTabLink) + 'px';
+  /** Keep native trackpad scrolling and support a vertical mouse wheel. */
+  private _handleWheel = (event: WheelEvent) => {
+    // Let the browser handle horizontal gestures, zoom and strips that already fit
+    if (
+      !event.ctrlKey &&
+      !event.defaultPrevented &&
+      Math.abs(event.deltaY) > Math.abs(event.deltaX) &&
+      this.el.scrollWidth > this.el.clientWidth
+    ) {
+      // Keep the surrounding page still
+      event.preventDefault();
+
+      // Scroll the strip once per event
+      this.el.scrollLeft += event.deltaY;
     }
   };
+
+  /** Keep the selected tab visible when the strip changes width. */
+  _handleWindowResize = () => {
+    // Skip empty or retired tab bars
+    if (this._activeTabLink && this._indicator) {
+      // Refresh the available width
+      this._setTabsAndTabWidth();
+
+      // Ignore hidden containers until they have a layout
+      if (this._tabWidth && this._tabsWidth) {
+        // Align the indicator with the new geometry
+        this._positionIndicator();
+      }
+    }
+  };
+
+  /** Keep the native underline on a stationary edge while the strip scrolls. */
+  private _handleFrozenScroll = () => {
+    // Identify the selected list item
+    const tab = this._activeTabLink?.parentElement;
+
+    // Normal tabs and their indicator already scroll together
+    if (tab && (tab === this._frozenLeft || tab === this._frozenRight)) {
+      // Follow the scroll without replaying the tab transition
+      this._indicator.style.transition = 'none';
+
+      // Recalculate the sticky item's offset inside the strip
+      this._positionIndicator();
+    }
+  };
+
+  /** Reveal keyboard focus even before the user activates the link. */
+  private _handleTabFocus = (event: FocusEvent) => {
+    // Limit this behavior to the bar's own tab links
+    if (event.target instanceof HTMLAnchorElement && event.target.parentElement?.parentElement === this.el) {
+      // Scroll only this strip
+      this._revealTab(event.target);
+    }
+  };
+
+  /** Scroll the minimum distance needed to clear both frozen edges. */
+  private _revealTab(link: HTMLAnchorElement) {
+    // Leave pinned links and non-overflowing bars in place
+    if (link.parentElement !== this._frozenLeft && link.parentElement !== this._frozenRight &&
+        this.el.scrollWidth > this.el.clientWidth) {
+      // Measure the visible region between the two optional edges
+      const strip = this.el.getBoundingClientRect();
+
+      // Exclude the left tab
+      const left = this._frozenLeft?.getBoundingClientRect().right ?? strip.left;
+
+      // Exclude the right tab
+      const right = this._frozenRight?.getBoundingClientRect().left ?? strip.right;
+
+      // Locate the link using the same coordinate system
+      const bounds = link.getBoundingClientRect();
+
+      // Reveal the leading edge of labels wider than the available space
+      if (bounds.left < left || bounds.width > right - left) {
+        // Align the left edge
+        this.el.scrollLeft += bounds.left - left;
+      } else if (bounds.right > right) {
+        // Reveal the trailing edge
+        this.el.scrollLeft += bounds.right - right;
+      }
+    }
+  }
 
   _handleTabClick = (e: MouseEvent) => {
     let tabLink = e.target as HTMLAnchorElement;
@@ -207,8 +321,7 @@ export class Tabs extends Component<TabsOptions> {
     indicator.classList.add('indicator');
     this.el.appendChild(indicator);
     this._indicator = indicator;
-    this._indicator.style.left = this._calcLeftPos(this._activeTabLink) + 'px';
-    this._indicator.style.right = this._calcRightPos(this._activeTabLink) + 'px';
+    this._positionIndicator();
   }
 
   _setupActiveTabLink() {
@@ -316,6 +429,27 @@ export class Tabs extends Component<TabsOptions> {
   _setTabsAndTabWidth() {
     this._tabsWidth = this.el.getBoundingClientRect().width;
     this._tabWidth = Math.max(this._tabsWidth, this.el.scrollWidth) / this._tabLinks.length;
+
+    // Reveal restored or programmatically selected tabs between frozen edges
+    if ((this._frozenLeft || this._frozenRight) && this._activeTabLink) {
+      // Keep the selected tab reachable
+      this._revealTab(this._activeTabLink);
+    }
+  }
+
+  /** Sticky list items become the offset parent of their links. */
+  private _positionIndicator() {
+    // Resolve the active link's tab
+    const tab = this._activeTabLink.parentElement;
+
+    // Measure the sticky item itself to obtain its position relative to the strip
+    const target = tab === this._frozenLeft || tab === this._frozenRight ? tab : this._activeTabLink;
+
+    // Align the native indicator's leading edge
+    this._indicator.style.left = this._calcLeftPos(target) + 'px';
+
+    // Preserve the measured width for variable-length labels
+    this._indicator.style.right = this._calcRightPos(target) + 'px';
   }
 
   _calcRightPos(el: HTMLElement) {
@@ -349,8 +483,7 @@ export class Tabs extends Component<TabsOptions> {
       left ${this.options.duration}ms ease-out ${leftDelay}ms,
       right ${this.options.duration}ms ease-out ${rightDelay}ms`;
 
-    this._indicator.style.left = this._calcLeftPos(this._activeTabLink) + 'px';
-    this._indicator.style.right = this._calcRightPos(this._activeTabLink) + 'px';
+    this._positionIndicator();
   }
 
   /**

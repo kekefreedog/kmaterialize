@@ -15844,6 +15844,35 @@ table span.badge {
 .tabs .tab.disabled a:not(:focus), .tabs .tab.disabled a:hover:not(:focus) {
   background-color: transparent;
 }
+.tabs > .tab.tab-freeze-left,
+.tabs > .tab.tab-freeze-right {
+  position: -webkit-sticky;
+  position: sticky;
+  z-index: 1;
+  -webkit-flex-shrink: 0;
+      -ms-flex-negative: 0;
+          flex-shrink: 0;
+  max-width: 40%;
+  background-color: var(--tabs-frozen-surface, var(--md-sys-color-surface));
+}
+.tabs > .tab.tab-freeze-left > a,
+.tabs > .tab.tab-freeze-right > a {
+  white-space: nowrap;
+}
+.tabs > .tab.tab-freeze-left:has(> a.active) ~ .indicator,
+.tabs > .tab.tab-freeze-right:has(> a.active) ~ .indicator {
+  z-index: 2;
+}
+.tabs > .tab.tab-freeze-left {
+  left: 0;
+  -webkit-box-shadow: 1px 0 var(--md-sys-color-outline-variant);
+          box-shadow: 1px 0 var(--md-sys-color-outline-variant);
+}
+.tabs > .tab.tab-freeze-right {
+  right: 0;
+  -webkit-box-shadow: -1px 0 var(--md-sys-color-outline-variant);
+          box-shadow: -1px 0 var(--md-sys-color-outline-variant);
+}
 .tabs .indicator {
   position: absolute;
   bottom: 0;
@@ -19651,6 +19680,223 @@ div.code-toolbar > .toolbar > .toolbar-item > button.copy-to-clipboard-button:fo
             animation: none;
   }
 }
+.iframe-preview {
+  min-width: 0;
+}
+.iframe-preview > .toolbar.iframe-preview-toolbar:not(.fixed-action-btn) {
+  margin: 0 0 6px;
+  padding: 2px 4px 2px 16px;
+  gap: 4px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.iframe-preview > .toolbar.iframe-preview-toolbar:not(.fixed-action-btn) > span {
+  min-width: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.iframe-preview > .toolbar.iframe-preview-toolbar:not(.fixed-action-btn) > .toolbar-group {
+  max-width: 100%;
+  -webkit-margin-start: auto;
+     -moz-margin-start: auto;
+          margin-inline-start: auto;
+  gap: 4px;
+}
+.iframe-preview > iframe {
+  display: block;
+  width: 100%;
+  height: var(--iframe-preview-height, 24rem);
+  border: 0;
+  border-radius: 4px;
+  background: Canvas;
+  color-scheme: light;
+}
+
+dialog.modal.cookie-consent {
+  --cookie-gap: clamp(16px, 4vw, 24px);
+  --modal-background-color: color-mix(in srgb, var(--md-sys-color-surface), var(--md-sys-color-primary) 5%);
+  -webkit-box-sizing: border-box;
+          box-sizing: border-box;
+  width: min(31rem, 100% - 24px);
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: var(--cookie-gap);
+  color: var(--md-sys-color-on-surface);
+  background: var(--modal-background-color);
+  overflow: auto;
+  -ms-scroll-chaining: none;
+      overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.45;
+  text-align: start;
+}
+dialog.modal.cookie-consent::-webkit-backdrop {
+  background: color-mix(in srgb, var(--md-sys-color-scrim, black) 42%, transparent);
+}
+dialog.modal.cookie-consent::-ms-backdrop {
+  background: color-mix(in srgb, var(--md-sys-color-scrim, black) 42%, transparent);
+}
+dialog.modal.cookie-consent::backdrop {
+  background: color-mix(in srgb, var(--md-sys-color-scrim, black) 42%, transparent);
+}
+dialog.modal.cookie-consent[open] {
+  display: block;
+}
+dialog.modal.cookie-consent .cookie-consent-heading {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: -ms-flexbox;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+      -ms-flex-align: center;
+          align-items: center;
+  -webkit-box-pack: justify;
+  -webkit-justify-content: space-between;
+      -ms-flex-pack: justify;
+          justify-content: space-between;
+  gap: 12px;
+}
+dialog.modal.cookie-consent h2 {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: -ms-flexbox;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+      -ms-flex-align: center;
+          align-items: center;
+  gap: 12px;
+  font: inherit;
+  font-size: clamp(1.25rem, 5vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.2;
+}
+dialog.modal.cookie-consent h2::before {
+  content: "";
+  -webkit-box-flex: 0;
+  -webkit-flex: none;
+      -ms-flex: none;
+          flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--md-sys-color-primary);
+  background: radial-gradient(circle at 30% 32%, currentColor 2px, transparent 2.5px), radial-gradient(circle at 67% 63%, currentColor 2px, transparent 2.5px), radial-gradient(circle at 35% 78%, currentColor 1.5px, transparent 2px), var(--md-sys-color-primary-container);
+  -webkit-mask: radial-gradient(circle at 88% 9%, transparent 8px, black 8.5px);
+          mask: radial-gradient(circle at 88% 9%, transparent 8px, black 8.5px);
+}
+dialog.modal.cookie-consent .cookie-consent-close {
+  --button-height: 44px;
+  -webkit-margin-end: -8px;
+     -moz-margin-end: -8px;
+          margin-inline-end: -8px;
+  font-size: 1.6rem;
+}
+dialog.modal.cookie-consent .cookie-consent-language {
+  margin-block: 16px;
+}
+dialog.modal.cookie-consent .cookie-consent-language > .ts-wrapper + label {
+  background: var(--modal-background-color);
+}
+dialog.modal.cookie-consent .cookie-consent-language .ts-control .item {
+  max-width: calc(100% - 48px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+dialog.modal.cookie-consent .cookie-consent-language .ts-dropdown-content {
+  max-height: min(220px, 42vh);
+  -ms-scroll-chaining: none;
+      overscroll-behavior: contain;
+}
+dialog.modal.cookie-consent .cookie-consent-language > select:not(.ts-hidden-accessible) {
+  height: 56px;
+  padding-inline: 12px;
+  border-color: var(--md-sys-color-outline);
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+}
+dialog.modal.cookie-consent .cookie-consent-language > select:not(.ts-hidden-accessible) + label {
+  top: -8px;
+  left: 12px;
+  padding-inline: 4px;
+  background: var(--modal-background-color);
+  font-size: 12px;
+  line-height: 16px;
+}
+dialog.modal.cookie-consent .cookie-consent-description,
+dialog.modal.cookie-consent .cookie-consent-policy {
+  font-size: 0.9375rem;
+}
+dialog.modal.cookie-consent .cookie-consent-description {
+  margin: 8px 0 0;
+  color: var(--md-sys-color-on-surface-variant);
+}
+dialog.modal.cookie-consent .cookie-consent-policy {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--md-sys-color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+dialog.modal.cookie-consent .cookie-consent-purposes {
+  margin-block: 20px;
+  padding: 0;
+  border-radius: 18px;
+  overflow: hidden;
+}
+dialog.modal.cookie-consent .cookie-consent-purposes .divider-line {
+  --divider-spacing: 0px;
+}
+dialog.modal.cookie-consent .cookie-consent-purposes .cookie-consent-status {
+  --font-size: 0.875rem;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  min-height: 32px;
+  height: auto;
+  white-space: normal;
+}
+dialog.modal.cookie-consent .cookie-consent-purposes .cookie-consent-row {
+  gap: clamp(10px, 3vw, 16px);
+}
+dialog.modal.cookie-consent .cookie-consent-purposes .cookie-consent-row .list-headline {
+  font-weight: 500;
+}
+dialog.modal.cookie-consent .cookie-consent-purposes input[type=checkbox] {
+  position: absolute;
+}
+dialog.modal.cookie-consent .cookie-consent-purposes .lever {
+  -webkit-box-flex: 0;
+  -webkit-flex: none;
+      -ms-flex: none;
+          flex: none;
+  margin: 0;
+}
+dialog.modal.cookie-consent .cookie-consent-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+dialog.modal.cookie-consent .cookie-consent-actions .btn {
+  --button-height: 44px;
+  --button-padding: 12px;
+  height: auto;
+  padding-block: 10px;
+  white-space: normal;
+}
+dialog.modal.cookie-consent .cookie-consent-actions .outlined {
+  grid-column: 1/-1;
+}
+dialog.modal.cookie-consent :is(button, a, select):focus-visible,
+dialog.modal.cookie-consent input:focus-visible + .lever {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 3px;
+}
+
 .slider {
   position: relative;
   height: 400px;
@@ -22330,8 +22576,10 @@ textarea.materialize-textarea {
   display: inline-block;
   padding: 0 3px;
 }
+.input-field.outlined.has-outlined-notch > .ts-wrapper:where(.focus) ~ .input-outline,
 .input-field.outlined.has-outlined-notch > input:focus:not([readonly]) ~ .input-outline,
 .input-field.outlined.has-outlined-notch > textarea:focus:not([readonly]) ~ .input-outline,
+.input-field.outlined > .select-wrapper.has-outlined-notch > .ts-wrapper:where(.focus) ~ .input-outline,
 .input-field.outlined > .select-wrapper.has-outlined-notch > input:focus:not([readonly]) ~ .input-outline,
 .input-field.outlined > .select-wrapper.has-outlined-notch > textarea:focus:not([readonly]) ~ .input-outline {
   border-width: 2px;
@@ -22348,7 +22596,9 @@ textarea.materialize-textarea {
 .input-field.outlined > .select-wrapper.has-outlined-notch > :is(input, textarea):is(:focus:not([readonly]), :not([placeholder=" "]), :not(:placeholder-shown)) ~ .input-outline > legend {
   max-width: 100%;
 }
+.input-field.outlined.has-outlined-notch > .ts-wrapper:where(.disabled) ~ .input-outline,
 .input-field.outlined.has-outlined-notch > :is(input, textarea):is(:disabled, [readonly]:not(.select-dropdown)) ~ .input-outline,
+.input-field.outlined > .select-wrapper.has-outlined-notch > .ts-wrapper:where(.disabled) ~ .input-outline,
 .input-field.outlined > .select-wrapper.has-outlined-notch > :is(input, textarea):is(:disabled, [readonly]:not(.select-dropdown)) ~ .input-outline {
   border-color: color-mix(in srgb, transparent, var(--md-sys-color-on-surface) 12%);
 }
@@ -23789,6 +24039,9 @@ input[data-date-picker=air-datepicker][readonly] {
 .input-field.outlined > select.tomselected + .ts-wrapper {
   margin-top: 0;
 }
+.input-field.outlined > select.tomselected + .ts-wrapper ~ .input-outline {
+  max-width: 100%;
+}
 
 .input-field.outlined > .ts-wrapper.single > .ts-control,
 .input-field.outlined > .ts-wrapper.multi > .ts-control {
@@ -23812,9 +24065,20 @@ input[data-date-picker=air-datepicker][readonly] {
   left: 12px !important;
   padding: 0 4px !important;
   line-height: 16px !important;
-  background: var(--md-sys-color-surface);
   -webkit-transform: scale(0.75) !important;
           transform: scale(0.75) !important;
+}
+.input-field.outlined > select.tomselected[placeholder]:not([placeholder=""]) + .ts-wrapper + label ~ .input-outline > legend,
+.input-field.outlined > select.tomselected:has(> option[value=""]:checked:not(:empty)) + .ts-wrapper + label ~ .input-outline > legend,
+.input-field.outlined > select.tomselected + .ts-wrapper.has-items + label ~ .input-outline > legend,
+.input-field.outlined > select.tomselected + .ts-wrapper.focus + label ~ .input-outline > legend {
+  max-width: 100%;
+}
+
+.input-field.outlined.has-outlined-notch > select.tomselected + .ts-wrapper > .ts-control {
+  border-color: transparent !important;
+  -webkit-box-shadow: none !important;
+          box-shadow: none !important;
 }
 
 div.suffix.suffix-tomselect {

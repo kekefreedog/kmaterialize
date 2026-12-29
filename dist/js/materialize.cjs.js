@@ -1164,6 +1164,1018 @@ class RichTextarea extends Component {
 }
 
 /**
+ * Shared clipboard support for Kmaterialize fields, rendered content and previews.
+ * @package kmaterialize
+ */
+/** Copy the current value or readable document during a user gesture. */
+async function copyContent(target, format = 'html') {
+    // Reject disabled controls even when called outside the button handler
+    if (target.matches(':disabled')) {
+        // Leave the clipboard unchanged
+        throw new Error('Disabled copy target');
+    }
+    // Keep literal form values intact, including addresses with angle brackets
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        // Never interpret user-entered values as markup
+        await navigator.clipboard.writeText(target.value);
+    }
+    else {
+        // Resolve a preview host to its document without copying the toolbar
+        const source = target.matches('.iframe-preview')
+            ? target.querySelector(':scope > iframe')
+            : target;
+        // Read only documents accessible to this page
+        const content = source instanceof HTMLIFrameElement ? source.contentDocument?.body : source;
+        // A missing frame or an empty preview must not clear the clipboard
+        if (!content?.innerHTML.trim()) {
+            // Let the caller report the failed action
+            throw new Error('Copy target is empty or unavailable');
+        }
+        // Preserve rendered line breaks and table separators for plain-text clients
+        const text = content.innerText;
+        // Respect explicit text-only requests and browsers without rich clipboard support
+        const rich = format === 'html' && typeof ClipboardItem !== 'undefined'
+            && navigator.clipboard?.write && ClipboardItem.supports?.('text/html') !== false;
+        // Supply both representations in one write so the receiving app chooses the format
+        if (rich) {
+            // Preserve the outer tags of selected tables and styled elements, excluding document wrappers
+            const html = content === content.ownerDocument.body ? content.innerHTML : content.outerHTML;
+            // Preserve inline formatting and highlights when pasting into email
+            await navigator.clipboard.write([new ClipboardItem({
+                    'text/html': new Blob([html], { type: 'text/html' }),
+                    'text/plain': new Blob([text], { type: 'text/plain' })
+                })]);
+        }
+        else {
+            // Use the basic clipboard API on text-only clients
+            await navigator.clipboard.writeText(text);
+        }
+    }
+}
+/** Install only one listener for dynamically inserted buttons. */
+let initialized$1 = false;
+/** Ignore double clicks until the browser has settled the previous write. */
+const pending$1 = new WeakSet();
+/** Restore any previous feedback before copying a second time. */
+const feedback = new WeakMap();
+/** Resolve the selector at click time so replacement fields work too. */
+function resolveTarget(button) {
+    // Prepare an empty target for malformed or missing selectors
+    let result = null;
+    // Keep invalid selectors local to their buttons
+    try {
+        // Read the current element from the button's own document
+        const target = button.ownerDocument.querySelector(button.dataset.copyTarget);
+        // Skip disabled controls and non-HTML targets
+        if (target instanceof HTMLElement && !target.matches(':disabled')) {
+            // Keep the active target
+            result = target;
+        }
+    }
+    catch {
+        // Ignore a malformed selector without changing the clipboard
+    }
+    // Return result
+    return result;
+}
+/** Give the same accessible feedback for fields and formatted documents. */
+function showFeedback(button, success) {
+    // Save the original icon
+    const icon = button.querySelector('i');
+    // Retain the authored icon text
+    const originalIcon = icon?.textContent;
+    // Keep the button's original accessible name
+    const originalLabel = button.getAttribute('aria-label');
+    // Report the outcome without revealing copied content
+    const message = success ? 'Copied' : 'Unable to copy';
+    // Describe the action outcome
+    button.setAttribute('aria-label', message);
+    // Update icon buttons
+    if (icon) {
+        // Display success only after the clipboard accepts the write
+        icon.textContent = success ? 'check' : 'error_outline';
+    }
+    // Provide a short screen-reader announcement
+    const status = document.createElement('span');
+    // Keep the announcement out of the visual layout
+    status.className = 'input-copy-status';
+    // Mark the announcement as a live status
+    status.setAttribute('role', 'status');
+    // Place feedback beside its trigger
+    button.after(status);
+    // Announce the result
+    status.textContent = message;
+    // Restore the authored markup before a repeat click or after the delay
+    const restore = () => {
+        // Stop any pending restoration
+        clearTimeout(timer);
+        // Restore the original icon
+        if (icon) {
+            // Replace the temporary feedback
+            icon.textContent = originalIcon;
+        }
+        // Preserve the absence of an explicit label
+        if (originalLabel === null) {
+            // Remove the temporary label
+            button.removeAttribute('aria-label');
+        }
+        else {
+            // Restore the original label
+            button.setAttribute('aria-label', originalLabel);
+        }
+        // Remove the live region
+        status.remove();
+        // Release the callback
+        feedback.delete(button);
+    };
+    // Limit feedback to two seconds
+    const timer = setTimeout(restore, 2000);
+    // Allow repeated actions to restore the previous state immediately
+    feedback.set(button, restore);
+    // Keep the existing event contract for applications
+    button.dispatchEvent(new CustomEvent('inputcopy', { bubbles: true, detail: { success } }));
+}
+/** Enable existing and dynamically inserted buttons with data-copy-target. */
+function initInputCopyButtons() {
+    // Register once in a browser environment
+    if (typeof document !== 'undefined' && !initialized$1) {
+        // Retain the shared listener
+        initialized$1 = true;
+        // Delegate clicks from the button or its icon
+        document.addEventListener('click', async (event) => {
+            // Find the authored copy action
+            const button = event.target instanceof Element
+                ? event.target.closest('button[data-copy-target]')
+                : null;
+            // Ignore unrelated clicks
+            if (button && !button.disabled) {
+                // Avoid submitting a surrounding form
+                event.preventDefault();
+                // Resolve the current field, HTML element or iframe
+                const target = resolveTarget(button);
+                // Start one write per enabled target
+                if (target && !pending$1.has(button)) {
+                    // Protect against double clicks
+                    pending$1.add(button);
+                    // Clear previous feedback
+                    feedback.get(button)?.();
+                    // Default to failure until the write resolves
+                    let success = false;
+                    // Keep denied writes visible to the user
+                    try {
+                        // Let plain fields retain their existing literal copy behavior
+                        await copyContent(target, button.dataset.copyFormat === 'text' ? 'text' : 'html');
+                        // Confirm the completed clipboard write
+                        success = true;
+                    }
+                    catch {
+                        // Keep the copied data out of errors and status messages
+                    }
+                    finally {
+                        // Allow subsequent attempts
+                        pending$1.delete(button);
+                    }
+                    // Avoid updating a removed button
+                    if (button.isConnected) {
+                        // Announce the result to the user and host
+                        showFeedback(button, success);
+                    }
+                }
+            }
+        });
+    }
+}
+
+/**
+ * Class with utilitary functions for global usage.
+ */
+class Utils {
+    /** Specifies wether tab is pressed or not. */
+    static tabPressed = false;
+    /** Specifies wether there is a key pressed. */
+    static keyDown = false;
+    /**
+     * Key maps.
+     */
+    static keys = {
+        TAB: ['Tab'],
+        ENTER: ['Enter'],
+        ESC: ['Escape', 'Esc'],
+        BACKSPACE: ['Backspace'],
+        ARROW_UP: ['ArrowUp', 'Up'],
+        ARROW_DOWN: ['ArrowDown', 'Down'],
+        ARROW_LEFT: ['ArrowLeft', 'Left'],
+        ARROW_RIGHT: ['ArrowRight', 'Right'],
+        DELETE: ['Delete', 'Del']
+    };
+    /**
+     * Detects when a key is pressed.
+     * @param e Event instance.
+     */
+    static docHandleKeydown(e) {
+        Utils.keyDown = true;
+        if ([...Utils.keys.TAB, ...Utils.keys.ARROW_DOWN, ...Utils.keys.ARROW_UP].includes(e.key)) {
+            Utils.tabPressed = true;
+        }
+    }
+    /**
+     * Detects when a key is released.
+     * @param e Event instance.
+     */
+    static docHandleKeyup(e) {
+        Utils.keyDown = false;
+        if ([...Utils.keys.TAB, ...Utils.keys.ARROW_DOWN, ...Utils.keys.ARROW_UP].includes(e.key)) {
+            Utils.tabPressed = false;
+        }
+    }
+    /**
+     * Detects when document is focused.
+     * @param e Event instance.
+     */
+    /* eslint-disabled as of required event type condition check */
+    /* eslint-disable-next-line */
+    static docHandleFocus(e) {
+        if (Utils.keyDown) {
+            document.body.classList.add('keyboard-focused');
+        }
+    }
+    /**
+     * Detects when document is not focused.
+     * @param e Event instance.
+     */
+    /* eslint-disabled as of required event type condition check */
+    /* eslint-disable-next-line */
+    static docHandleBlur(e) {
+        document.body.classList.remove('keyboard-focused');
+    }
+    /**
+     * Generates a unique string identifier.
+     */
+    static guid() {
+        const s4 = () => {
+            return Math.floor((1 + Math.random()) * 0x10000)
+                .toString(16)
+                .substring(1);
+        };
+        return s4() + s4() + '-' + s4() + '-' + s4() + '-' + s4() + '-' + s4() + s4() + s4();
+    }
+    /**
+     * Checks for exceeded edges
+     * @param container Container element.
+     * @param bounding Bounding rect.
+     * @param offset Element offset.
+     */
+    static checkWithinContainer(container, bounding, offset) {
+        const edges = {
+            top: false,
+            right: false,
+            bottom: false,
+            left: false
+        };
+        const containerRect = container.getBoundingClientRect();
+        // If body element is smaller than viewport, use viewport height instead.
+        const containerBottom = container === document.body
+            ? Math.max(containerRect.bottom, window.innerHeight)
+            : containerRect.bottom;
+        const scrollLeft = container.scrollLeft;
+        const scrollTop = container.scrollTop;
+        const scrolledX = bounding.left - scrollLeft;
+        const scrolledY = bounding.top - scrollTop;
+        // Check for container and viewport for each edge
+        if (scrolledX < containerRect.left + offset || scrolledX < offset) {
+            edges.left = true;
+        }
+        if (scrolledX + bounding.width > containerRect.right - offset ||
+            scrolledX + bounding.width > window.innerWidth - offset) {
+            edges.right = true;
+        }
+        if (scrolledY < containerRect.top + offset || scrolledY < offset) {
+            edges.top = true;
+        }
+        if (scrolledY + bounding.height > containerBottom - offset ||
+            scrolledY + bounding.height > window.innerHeight - offset) {
+            edges.bottom = true;
+        }
+        return edges;
+    }
+    /**
+     * Checks if element can be aligned in multiple directions.
+     * @param el Element to be inspected.
+     * @param container Container element.
+     * @param bounding Bounding rect.
+     * @param offset Element offset.
+     */
+    static checkPossibleAlignments(el, container, bounding, offset) {
+        const canAlign = {
+            top: true,
+            right: true,
+            bottom: true,
+            left: true,
+            spaceOnTop: null,
+            spaceOnRight: null,
+            spaceOnBottom: null,
+            spaceOnLeft: null
+        };
+        const containerAllowsOverflow = getComputedStyle(container).overflow === 'visible';
+        const containerRect = container.getBoundingClientRect();
+        const containerHeight = Math.min(containerRect.height, window.innerHeight);
+        const containerWidth = Math.min(containerRect.width, window.innerWidth);
+        const elOffsetRect = el.getBoundingClientRect();
+        const scrollLeft = container.scrollLeft;
+        const scrollTop = container.scrollTop;
+        const scrolledX = bounding.left - scrollLeft;
+        const scrolledYTopEdge = bounding.top - scrollTop;
+        const scrolledYBottomEdge = bounding.top + elOffsetRect.height - scrollTop;
+        // Check for container and viewport for left
+        canAlign.spaceOnRight = !containerAllowsOverflow
+            ? containerWidth - (scrolledX + bounding.width)
+            : window.innerWidth - (elOffsetRect.left + bounding.width);
+        if (canAlign.spaceOnRight < 0) {
+            canAlign.left = false;
+        }
+        // Check for container and viewport for Right
+        canAlign.spaceOnLeft = !containerAllowsOverflow
+            ? scrolledX - bounding.width + elOffsetRect.width
+            : elOffsetRect.right - bounding.width;
+        if (canAlign.spaceOnLeft < 0) {
+            canAlign.right = false;
+        }
+        // Check for container and viewport for Top
+        canAlign.spaceOnBottom = !containerAllowsOverflow
+            ? containerHeight - (scrolledYTopEdge + bounding.height + offset)
+            : window.innerHeight - (elOffsetRect.top + bounding.height + offset);
+        if (canAlign.spaceOnBottom < 0) {
+            canAlign.top = false;
+        }
+        // Check for container and viewport for Bottom
+        canAlign.spaceOnTop = !containerAllowsOverflow
+            ? scrolledYBottomEdge - (bounding.height - offset)
+            : elOffsetRect.bottom - (bounding.height + offset);
+        if (canAlign.spaceOnTop < 0) {
+            canAlign.bottom = false;
+        }
+        return canAlign;
+    }
+    /**
+     * Retrieves target element id from trigger.
+     * @param trigger Trigger element.
+     */
+    static getIdFromTrigger(trigger) {
+        let id = trigger.dataset.target;
+        if (!id) {
+            id = trigger.getAttribute('href');
+            return id ? id.slice(1) : '';
+        }
+        return id;
+    }
+    /**
+     * Retrieves document scroll postion from top.
+     */
+    static getDocumentScrollTop() {
+        return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+    }
+    /**
+     * Retrieves document scroll postion from left.
+     */
+    static getDocumentScrollLeft() {
+        return window.scrollX || document.documentElement.scrollLeft || document.body.scrollLeft || 0;
+    }
+    /**
+     * Fires the given function after a certain ammount of time.
+     * @param func Function to be fired.
+     * @param wait Wait time.
+     * @param options Additional options.
+     */
+    static throttle(func, wait, options = {}) {
+        let context, args, result, timeout = null, previous = 0;
+        const later = () => {
+            previous = options.leading === false ? 0 : new Date().getTime();
+            timeout = null;
+            result = func.apply(context, args);
+            context = args = null;
+        };
+        return (...args) => {
+            const now = new Date().getTime();
+            if (!previous && options.leading === false)
+                previous = now;
+            const remaining = wait - (now - previous);
+            if (remaining <= 0) {
+                clearTimeout(timeout);
+                timeout = null;
+                previous = now;
+                result = func.apply(this, args);
+            }
+            else if (!timeout && options.trailing !== false) {
+                timeout = setTimeout(later, remaining);
+            }
+            return result;
+        };
+    }
+    /**
+     * Renders confirm/close buttons with callback function
+     */
+    static createConfirmationContainer(container, confirmText, cancelText, onConfirm, onCancel) {
+        const confirmationButtonsContainer = document.createElement('div');
+        confirmationButtonsContainer.classList.add('confirmation-btns');
+        container.append(confirmationButtonsContainer);
+        this.createButton(confirmationButtonsContainer, cancelText, ['btn-cancel'], true, onCancel);
+        this.createButton(confirmationButtonsContainer, confirmText, ['btn-confirm'], true, onConfirm);
+    }
+    /**
+     * Renders a button with optional callback function
+     */
+    static createButton(container, text, className = [], visibility = true, callback = null) {
+        className = className.concat(['btn', 'waves-effect', 'text']);
+        const button = document.createElement('button');
+        button.className = className.join(' ');
+        button.style.visibility = visibility ? 'visible' : 'hidden';
+        button.type = 'button';
+        button.tabIndex = !!visibility ? 0 : -1;
+        button.innerText = text;
+        button.addEventListener('click', callback);
+        button.addEventListener('keypress', (e) => {
+            if (Utils.keys.ENTER.includes(e.key))
+                callback(e);
+        });
+        container.append(button);
+    }
+    static _setAbsolutePosition(origin, container, position, margin, transitionMovement, align = 'center') {
+        const originHeight = origin.offsetHeight, originWidth = origin.offsetWidth, containerHeight = container.offsetHeight, containerWidth = container.offsetWidth;
+        let xMovement = 0, yMovement = 0, targetTop = origin.getBoundingClientRect().top + Utils.getDocumentScrollTop(), targetLeft = origin.getBoundingClientRect().left + Utils.getDocumentScrollLeft();
+        if (position === 'top') {
+            targetTop += -containerHeight - margin;
+            if (align === 'center') {
+                targetLeft += originWidth / 2 - containerWidth / 2; // This is center align
+            }
+            yMovement = -transitionMovement;
+        }
+        else if (position === 'right') {
+            targetTop += originHeight / 2 - containerHeight / 2;
+            targetLeft = originWidth + margin;
+            xMovement = transitionMovement;
+        }
+        else if (position === 'left') {
+            targetTop += originHeight / 2 - containerHeight / 2;
+            targetLeft = -containerWidth - margin;
+            xMovement = -transitionMovement;
+        }
+        else {
+            targetTop += originHeight + margin;
+            if (align === 'center') {
+                targetLeft += originWidth / 2 - containerWidth / 2; // This is center align
+            }
+            yMovement = transitionMovement;
+        }
+        if (align === 'right') {
+            targetLeft += originWidth - containerWidth - margin;
+        }
+        const newCoordinates = Utils._repositionWithinScreen(targetLeft, targetTop, containerWidth, containerHeight, margin, transitionMovement, align);
+        container.style.top = newCoordinates.y + 'px';
+        container.style.left = newCoordinates.x + 'px';
+        return { x: xMovement, y: yMovement };
+    }
+    static _repositionWithinScreen(x, y, width, height, margin, transitionMovement, align) {
+        const scrollLeft = Utils.getDocumentScrollLeft();
+        const scrollTop = Utils.getDocumentScrollTop();
+        let newX = x - scrollLeft;
+        let newY = y - scrollTop;
+        const bounding = {
+            left: newX,
+            top: newY,
+            width: width,
+            height: height
+        };
+        let offset;
+        if (align === 'left' || align == 'center') {
+            offset = margin + transitionMovement;
+        }
+        else if (align === 'right') {
+            offset = margin - transitionMovement;
+        }
+        const edges = Utils.checkWithinContainer(document.body, bounding, offset);
+        if (edges.left) {
+            newX = offset;
+        }
+        else if (edges.right) {
+            newX -= newX + width - window.innerWidth;
+        }
+        if (edges.top) {
+            newY = offset;
+        }
+        else if (edges.bottom) {
+            newY -= newY + height - window.innerHeight;
+        }
+        return {
+            x: newX + scrollLeft,
+            y: newY + scrollTop
+        };
+    }
+}
+
+const _defaults$z = {
+    exitDelay: 200,
+    enterDelay: 0,
+    text: '',
+    margin: 5,
+    inDuration: 250,
+    outDuration: 200,
+    position: 'bottom',
+    transitionMovement: 10,
+    opacity: 1
+};
+class Tooltip extends Component {
+    /**
+     * If tooltip is open.
+     */
+    isOpen;
+    /**
+     * If tooltip is hovered.
+     */
+    isHovered;
+    /**
+     * If tooltip is focused.
+     */
+    isFocused;
+    tooltipEl;
+    _exitDelayTimeout;
+    _enterDelayTimeout;
+    xMovement;
+    yMovement;
+    constructor(el, options) {
+        super(el, options, Tooltip);
+        this.el['M_Tooltip'] = this;
+        this.options = {
+            ...Tooltip.defaults,
+            ...this._getAttributeOptions(),
+            ...options
+        };
+        this.isOpen = false;
+        this.isHovered = false;
+        this.isFocused = false;
+        this._appendTooltipEl();
+        this._setupEventHandlers();
+    }
+    static get defaults() {
+        return _defaults$z;
+    }
+    /**
+     * Initializes instances of Tooltip.
+     * @param els HTML elements.
+     * @param options Component options.
+     */
+    static init(els, options = {}) {
+        return super.init(els, options, Tooltip);
+    }
+    static getInstance(el) {
+        return el['M_Tooltip'];
+    }
+    destroy() {
+        this.tooltipEl.remove();
+        this._removeEventHandlers();
+        this.el['M_Tooltip'] = undefined;
+    }
+    _appendTooltipEl() {
+        this.tooltipEl = document.createElement('div');
+        this.tooltipEl.classList.add('material-tooltip');
+        const tooltipContentEl = this.options.tooltipId
+            ? document.getElementById(this.options.tooltipId)
+            : document.createElement('div');
+        this.tooltipEl.append(tooltipContentEl);
+        tooltipContentEl.style.display = '';
+        tooltipContentEl.classList.add('tooltip-content');
+        this._setTooltipContent(tooltipContentEl);
+        this.tooltipEl.appendChild(tooltipContentEl);
+        document.body.appendChild(this.tooltipEl);
+    }
+    _setTooltipContent(tooltipContentEl) {
+        if (this.options.tooltipId)
+            return;
+        tooltipContentEl.innerText = this.options.text;
+    }
+    _updateTooltipContent() {
+        this._setTooltipContent(this.tooltipEl.querySelector('.tooltip-content'));
+    }
+    _setupEventHandlers() {
+        this.el.addEventListener('mouseenter', this._handleMouseEnter);
+        this.el.addEventListener('mouseleave', this._handleMouseLeave);
+        this.el.addEventListener('focus', this._handleFocus, true);
+        this.el.addEventListener('blur', this._handleBlur, true);
+    }
+    _removeEventHandlers() {
+        this.el.removeEventListener('mouseenter', this._handleMouseEnter);
+        this.el.removeEventListener('mouseleave', this._handleMouseLeave);
+        this.el.removeEventListener('focus', this._handleFocus, true);
+        this.el.removeEventListener('blur', this._handleBlur, true);
+    }
+    /**
+     * Show tooltip.
+     */
+    open = (isManual) => {
+        if (this.isOpen)
+            return;
+        isManual = isManual === undefined ? true : undefined; // Default value true
+        this.isOpen = true;
+        // Update tooltip content with HTML attribute options
+        this.options = { ...this.options, ...this._getAttributeOptions() };
+        this._updateTooltipContent();
+        this._setEnterDelayTimeout(isManual);
+    };
+    /**
+     * Hide tooltip.
+     */
+    close = () => {
+        if (!this.isOpen)
+            return;
+        this.isHovered = false;
+        this.isFocused = false;
+        this.isOpen = false;
+        this._setExitDelayTimeout();
+    };
+    _setExitDelayTimeout() {
+        clearTimeout(this._exitDelayTimeout);
+        this._exitDelayTimeout = setTimeout(() => {
+            if (this.isHovered || this.isFocused)
+                return;
+            this._animateOut();
+        }, this.options.exitDelay);
+    }
+    _setEnterDelayTimeout(isManual) {
+        clearTimeout(this._enterDelayTimeout);
+        this._enterDelayTimeout = setTimeout(() => {
+            if (!this.isHovered && !this.isFocused && !isManual)
+                return;
+            this._animateIn();
+        }, this.options.enterDelay);
+    }
+    _positionTooltip() {
+        const tooltip = this.tooltipEl;
+        const origin = this.el, originHeight = origin.offsetHeight, originWidth = origin.offsetWidth, tooltipHeight = tooltip.offsetHeight, tooltipWidth = tooltip.offsetWidth, margin = this.options.margin;
+        this.xMovement = 0;
+        this.yMovement = 0;
+        let targetTop = origin.getBoundingClientRect().top + Utils.getDocumentScrollTop();
+        let targetLeft = origin.getBoundingClientRect().left + Utils.getDocumentScrollLeft();
+        if (this.options.position === 'top') {
+            targetTop += -tooltipHeight - margin;
+            targetLeft += originWidth / 2 - tooltipWidth / 2;
+            this.yMovement = -this.options.transitionMovement;
+        }
+        else if (this.options.position === 'right') {
+            targetTop += originHeight / 2 - tooltipHeight / 2;
+            targetLeft += originWidth + margin;
+            this.xMovement = this.options.transitionMovement;
+        }
+        else if (this.options.position === 'left') {
+            targetTop += originHeight / 2 - tooltipHeight / 2;
+            targetLeft += -tooltipWidth - margin;
+            this.xMovement = -this.options.transitionMovement;
+        }
+        else {
+            targetTop += originHeight + margin;
+            targetLeft += originWidth / 2 - tooltipWidth / 2;
+            this.yMovement = this.options.transitionMovement;
+        }
+        const newCoordinates = this._repositionWithinScreen(targetLeft, targetTop, tooltipWidth, tooltipHeight);
+        tooltip.style.top = newCoordinates.y + 'px';
+        tooltip.style.left = newCoordinates.x + 'px';
+    }
+    _repositionWithinScreen(x, y, width, height) {
+        const scrollLeft = Utils.getDocumentScrollLeft();
+        const scrollTop = Utils.getDocumentScrollTop();
+        let newX = x - scrollLeft;
+        let newY = y - scrollTop;
+        const bounding = {
+            left: newX,
+            top: newY,
+            width: width,
+            height: height
+        };
+        const offset = this.options.margin + this.options.transitionMovement;
+        const edges = Utils.checkWithinContainer(document.body, bounding, offset);
+        if (edges.left) {
+            newX = offset;
+        }
+        else if (edges.right) {
+            newX -= newX + width - window.innerWidth;
+        }
+        if (edges.top) {
+            newY = offset;
+        }
+        else if (edges.bottom) {
+            newY -= newY + height - window.innerHeight;
+        }
+        return {
+            x: newX + scrollLeft,
+            y: newY + scrollTop
+        };
+    }
+    _animateIn() {
+        this._positionTooltip();
+        this.tooltipEl.style.visibility = 'visible';
+        const duration = this.options.inDuration;
+        // easeOutCubic
+        this.tooltipEl.style.transition = `
+      transform ${duration}ms ease-out,
+      opacity ${duration}ms ease-out`;
+        setTimeout(() => {
+            this.tooltipEl.style.transform = `translateX(${this.xMovement}px) translateY(${this.yMovement}px)`;
+            this.tooltipEl.style.opacity = (this.options.opacity || 1).toString();
+        }, 1);
+    }
+    _animateOut() {
+        const duration = this.options.outDuration;
+        // easeOutCubic
+        this.tooltipEl.style.transition = `
+      transform ${duration}ms ease-out,
+      opacity ${duration}ms ease-out`;
+        setTimeout(() => {
+            this.tooltipEl.style.transform = `translateX(0px) translateY(0px)`;
+            this.tooltipEl.style.opacity = '0';
+        }, 1);
+        /*
+        anim.remove(this.tooltipEl);
+        anim({
+          targets: this.tooltipEl,
+          opacity: 0,
+          translateX: 0,
+          translateY: 0,
+          duration: this.options.outDuration,
+          easing: 'easeOutCubic'
+        });
+        */
+    }
+    _handleMouseEnter = () => {
+        this.isHovered = true;
+        this.isFocused = false; // Allows close of tooltip when opened by focus.
+        this.open(false);
+    };
+    _handleMouseLeave = () => {
+        this.isHovered = false;
+        this.isFocused = false; // Allows close of tooltip when opened by focus.
+        this.close();
+    };
+    _handleFocus = () => {
+        if (Utils.tabPressed) {
+            this.isFocused = true;
+            this.open(false);
+        }
+    };
+    _handleBlur = () => {
+        this.isFocused = false;
+        this.close();
+    };
+    _getAttributeOptions() {
+        const attributeOptions = {};
+        const tooltipTextOption = this.el.getAttribute('data-tooltip');
+        const tooltipId = this.el.getAttribute('data-tooltip-id');
+        const positionOption = this.el.getAttribute('data-position');
+        if (tooltipTextOption) {
+            attributeOptions.text = tooltipTextOption;
+        }
+        if (positionOption) {
+            attributeOptions.position = positionOption;
+        }
+        if (tooltipId) {
+            attributeOptions.tooltipId = tooltipId;
+        }
+        return attributeOptions;
+    }
+}
+
+/**
+ * Iframe Preview
+ *
+ * Render trusted HTML fragments with local copy, open, download and custom actions.
+ * @package kmaterialize
+ */
+/**
+ * Dependances
+ */
+/** A read-only local document with an optional, ordered toolbar. */
+class IframePreview extends Component {
+    /** Default icons and accessible names. */
+    static ACTIONS = {
+        copy: { icon: 'content_copy', label: 'Copy content' },
+        open: { icon: 'open_in_new', label: 'Open in new tab' },
+        download: { icon: 'download', label: 'Download HTML' }
+    };
+    /** Preview element available to consumers. */
+    frame = document.createElement('iframe');
+    /** Authored markup restored on destruction. */
+    _original;
+    /** Preserve the caller's original class list. */
+    _addedClass;
+    /** Dispose click and load listeners together. */
+    _lifetime = new AbortController();
+    /** Dispose tooltips with their buttons. */
+    _tips = [];
+    /** Configure a programmatic or declarative preview. */
+    constructor(el, options = {}) {
+        // Replace any prior enhancement and recover the original template
+        super(el, options, IframePreview);
+        // Resolve local content before replacing the authored children
+        this.options = {
+            ...IframePreview.defaults,
+            html: el.querySelector(':scope > template')?.innerHTML ?? '',
+            title: el.dataset.title || IframePreview.defaults.title,
+            filename: el.dataset.filename || IframePreview.defaults.filename,
+            copyFormat: el.dataset.copyFormat === 'text' ? 'text' : 'html',
+            ...options
+        };
+        // Preserve the actual nodes and their event handlers
+        this._original = Array.from(el.childNodes);
+        // Track the class owned by this instance
+        this._addedClass = !el.classList.contains('iframe-preview');
+        // Apply the shared component layout
+        el.classList.add('iframe-preview');
+        // Register the instance before mounting the frame
+        el['M_IframePreview'] = this;
+        // Render one document for the toolbar and iframe
+        this._mount();
+    }
+    /** Default control order and document information. */
+    static get defaults() {
+        // Prepare the defaults for a new instance
+        const result = {
+            html: '',
+            title: 'Preview',
+            filename: 'preview.html',
+            copyFormat: 'html',
+            allowDataImages: false,
+            buttons: ['copy', 'open', 'download']
+        };
+        // Return result
+        return result;
+    }
+    static init(els, options = {}) {
+        // Use the common component lifecycle
+        const result = super.init(els, options, IframePreview);
+        // Return result
+        return result;
+    }
+    /** Resolve the active preview on a host. */
+    static getInstance(el) {
+        // Read the registered instance
+        const result = el['M_IframePreview'];
+        // Return result
+        return result;
+    }
+    /** Release generated elements and restore the original template. */
+    destroy() {
+        // Avoid removing a replacement instance
+        if (!this._lifetime.signal.aborted) {
+            // Retire pending actions and remove listeners
+            this._lifetime.abort();
+            // Remove every tooltip from the parent document
+            this._tips.forEach((tip) => tip.destroy());
+            // Restore the authored contents
+            this.el.replaceChildren(...this._original);
+            // Remove only the class added during initialization
+            if (this._addedClass) {
+                // Restore the original host
+                this.el.classList.remove('iframe-preview');
+            }
+            // Release the instance
+            delete this.el['M_IframePreview'];
+        }
+    }
+    /** Build a local preview with one optional action group. */
+    _mount() {
+        // Use a standard toolbar above the document
+        const header = document.createElement('div');
+        // Keep controls reachable on narrow screens
+        header.className = 'toolbar toolbar-wrap no-autoinit iframe-preview-toolbar';
+        // Set up the fixed toolbar structure
+        header.innerHTML = '<span></span><div class="toolbar-group" role="group"></div>';
+        // Keep caller-provided labels out of the HTML parser
+        header.firstElementChild.textContent = this.options.title;
+        // Group controls for keyboard and screen-reader users
+        const actions = header.querySelector('.toolbar-group');
+        // Name the group for its document
+        actions.setAttribute('aria-label', this.options.title);
+        // Render the configured actions in order
+        this.options.buttons.forEach((action) => actions.append(this._button(action)));
+        // Render the title as plain text in the exported document too
+        const title = document.createElement('title');
+        // Escape the supplied title through the DOM
+        title.textContent = this.options.title;
+        // Allow the host to read its own HTML while blocking scripts and form submissions
+        this.frame.setAttribute('sandbox', 'allow-same-origin');
+        // Do not send the host URL to destinations
+        this.frame.referrerPolicy = 'no-referrer';
+        // Identify the document in the accessibility tree
+        this.frame.title = this.options.title;
+        // Wait for this srcdoc rather than the initial empty document
+        this.frame.addEventListener('load', () => {
+            // Reject navigation away from the original preview
+            const ready = this.frame.contentDocument?.URL === 'about:srcdoc';
+            // Expose actions only when their document is readable
+            actions.querySelectorAll('button').forEach((button) => button.disabled = !ready);
+        }, { signal: this._lifetime.signal });
+        // Restrict opted-in images to self-contained data URLs
+        const images = this.options.allowDataImages ? ' img-src data:;' : '';
+        // Apply the same restrictions to the iframe, downloaded file and separate tab
+        this.frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8">
+      <meta http-equiv="Content-Security-Policy" content="default-src 'none';${images} style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+      <meta name="referrer" content="no-referrer">${title.outerHTML}</head>
+      <body>${this.options.html}</body></html>`;
+        // Mount the document only after its sandbox and load listener are in place
+        this.el.replaceChildren(header, this.frame);
+    }
+    /** Build an accessible, rounded control for a named or custom action. */
+    _button(action) {
+        // Prepare the button
+        const result = document.createElement('button');
+        // Resolve the icon and label
+        const { icon, label } = typeof action === 'string' ? IframePreview.ACTIONS[action] : action;
+        // Avoid submitting a surrounding form
+        result.type = 'button';
+        // Defer all actions until the preview has loaded
+        result.disabled = true;
+        // Use the common icon button shape and focus treatment
+        result.className = 'btn btn-expressive btn-sm btn-icon rounded text';
+        // Expose a stable action name to callers
+        result.dataset.iframeAction = typeof action === 'string' ? action : action.id;
+        // Name the control independently of its icon
+        result.setAttribute('aria-label', label);
+        // Create a decorative icon
+        result.innerHTML = '<i class="material-icons" aria-hidden="true"></i>';
+        // Treat custom icon names as text
+        result.firstElementChild.textContent = icon;
+        // Explain the action on hover and focus
+        this._tips.push(Tooltip.init(result, { text: label, position: 'top', enterDelay: 250 }));
+        // Run each action directly from the user's gesture
+        result.addEventListener('click', () => this._run(action, result), { signal: this._lifetime.signal });
+        // Return result
+        return result;
+    }
+    /** Dispatch built-in and custom actions and notify the host of the outcome. */
+    async _run(action, button) {
+        // Track each action independently
+        let success = false;
+        // Prevent repeated clicks during an asynchronous action
+        button.disabled = true;
+        // Report clipboard and callback errors without exposing document data
+        try {
+            // Forward custom actions to the host application
+            if (typeof action !== 'string') {
+                // Share the preview and cancellation signal
+                await action.onClick({ frame: this.frame, button, signal: this._lifetime.signal });
+            }
+            else if (action === 'copy') {
+                // Use the same clipboard writer as declarative copy buttons
+                await copyContent(this.frame, this.options.copyFormat);
+            }
+            else {
+                // Export the same document the user reviewed
+                this._export(action);
+            }
+            // Mark completion after the requested action returns
+            success = true;
+        }
+        catch {
+            // Report failure through the action event
+            success = false;
+        }
+        finally {
+            // Suppress late events after navigation or a replacement preview
+            if (!this._lifetime.signal.aborted) {
+                // Restore the button for a subsequent action
+                button.disabled = this.frame.contentDocument?.URL !== 'about:srcdoc';
+                // Share only the action identifier and its outcome
+                this.el.dispatchEvent(new CustomEvent('iframeaction', {
+                    bubbles: true,
+                    detail: { action: button.dataset.iframeAction, success }
+                }));
+            }
+        }
+    }
+    /** Hand a standalone HTML file to the browser without a server round trip. */
+    _export(action) {
+        // Create a temporary document for this user gesture
+        const url = URL.createObjectURL(new Blob([this.frame.srcdoc], { type: 'text/html;charset=utf-8' }));
+        // Keep the URL valid while the browser starts opening or saving the file
+        window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+        // Isolate the new tab from its opener
+        if (action === 'open') {
+            // Keep the originating page and referrer private
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
+        else {
+            // Use a temporary download link with a local filename
+            const link = document.createElement('a');
+            // Restrict the download to a simple HTML filename
+            const name = this.options.filename.replace(/[\\/:*?"<>|]/g, '-').replace(/\.html?$/i, '');
+            // Preserve the HTML extension even when omitted by the caller
+            link.download = (name || 'preview') + '.html';
+            // Target the same protected document as the new tab
+            link.href = url;
+            // Start the local download
+            link.click();
+        }
+    }
+}
+
+/**
  * Front
  *
  * Front TS scripts for your Crazy App.
@@ -1816,333 +2828,7 @@ class Kmcomponent extends (typeof HTMLElement === "undefined" ? class {
     }
 }
 
-/**
- * Class with utilitary functions for global usage.
- */
-class Utils {
-    /** Specifies wether tab is pressed or not. */
-    static tabPressed = false;
-    /** Specifies wether there is a key pressed. */
-    static keyDown = false;
-    /**
-     * Key maps.
-     */
-    static keys = {
-        TAB: ['Tab'],
-        ENTER: ['Enter'],
-        ESC: ['Escape', 'Esc'],
-        BACKSPACE: ['Backspace'],
-        ARROW_UP: ['ArrowUp', 'Up'],
-        ARROW_DOWN: ['ArrowDown', 'Down'],
-        ARROW_LEFT: ['ArrowLeft', 'Left'],
-        ARROW_RIGHT: ['ArrowRight', 'Right'],
-        DELETE: ['Delete', 'Del']
-    };
-    /**
-     * Detects when a key is pressed.
-     * @param e Event instance.
-     */
-    static docHandleKeydown(e) {
-        Utils.keyDown = true;
-        if ([...Utils.keys.TAB, ...Utils.keys.ARROW_DOWN, ...Utils.keys.ARROW_UP].includes(e.key)) {
-            Utils.tabPressed = true;
-        }
-    }
-    /**
-     * Detects when a key is released.
-     * @param e Event instance.
-     */
-    static docHandleKeyup(e) {
-        Utils.keyDown = false;
-        if ([...Utils.keys.TAB, ...Utils.keys.ARROW_DOWN, ...Utils.keys.ARROW_UP].includes(e.key)) {
-            Utils.tabPressed = false;
-        }
-    }
-    /**
-     * Detects when document is focused.
-     * @param e Event instance.
-     */
-    /* eslint-disabled as of required event type condition check */
-    /* eslint-disable-next-line */
-    static docHandleFocus(e) {
-        if (Utils.keyDown) {
-            document.body.classList.add('keyboard-focused');
-        }
-    }
-    /**
-     * Detects when document is not focused.
-     * @param e Event instance.
-     */
-    /* eslint-disabled as of required event type condition check */
-    /* eslint-disable-next-line */
-    static docHandleBlur(e) {
-        document.body.classList.remove('keyboard-focused');
-    }
-    /**
-     * Generates a unique string identifier.
-     */
-    static guid() {
-        const s4 = () => {
-            return Math.floor((1 + Math.random()) * 0x10000)
-                .toString(16)
-                .substring(1);
-        };
-        return s4() + s4() + '-' + s4() + '-' + s4() + '-' + s4() + '-' + s4() + s4() + s4();
-    }
-    /**
-     * Checks for exceeded edges
-     * @param container Container element.
-     * @param bounding Bounding rect.
-     * @param offset Element offset.
-     */
-    static checkWithinContainer(container, bounding, offset) {
-        const edges = {
-            top: false,
-            right: false,
-            bottom: false,
-            left: false
-        };
-        const containerRect = container.getBoundingClientRect();
-        // If body element is smaller than viewport, use viewport height instead.
-        const containerBottom = container === document.body
-            ? Math.max(containerRect.bottom, window.innerHeight)
-            : containerRect.bottom;
-        const scrollLeft = container.scrollLeft;
-        const scrollTop = container.scrollTop;
-        const scrolledX = bounding.left - scrollLeft;
-        const scrolledY = bounding.top - scrollTop;
-        // Check for container and viewport for each edge
-        if (scrolledX < containerRect.left + offset || scrolledX < offset) {
-            edges.left = true;
-        }
-        if (scrolledX + bounding.width > containerRect.right - offset ||
-            scrolledX + bounding.width > window.innerWidth - offset) {
-            edges.right = true;
-        }
-        if (scrolledY < containerRect.top + offset || scrolledY < offset) {
-            edges.top = true;
-        }
-        if (scrolledY + bounding.height > containerBottom - offset ||
-            scrolledY + bounding.height > window.innerHeight - offset) {
-            edges.bottom = true;
-        }
-        return edges;
-    }
-    /**
-     * Checks if element can be aligned in multiple directions.
-     * @param el Element to be inspected.
-     * @param container Container element.
-     * @param bounding Bounding rect.
-     * @param offset Element offset.
-     */
-    static checkPossibleAlignments(el, container, bounding, offset) {
-        const canAlign = {
-            top: true,
-            right: true,
-            bottom: true,
-            left: true,
-            spaceOnTop: null,
-            spaceOnRight: null,
-            spaceOnBottom: null,
-            spaceOnLeft: null
-        };
-        const containerAllowsOverflow = getComputedStyle(container).overflow === 'visible';
-        const containerRect = container.getBoundingClientRect();
-        const containerHeight = Math.min(containerRect.height, window.innerHeight);
-        const containerWidth = Math.min(containerRect.width, window.innerWidth);
-        const elOffsetRect = el.getBoundingClientRect();
-        const scrollLeft = container.scrollLeft;
-        const scrollTop = container.scrollTop;
-        const scrolledX = bounding.left - scrollLeft;
-        const scrolledYTopEdge = bounding.top - scrollTop;
-        const scrolledYBottomEdge = bounding.top + elOffsetRect.height - scrollTop;
-        // Check for container and viewport for left
-        canAlign.spaceOnRight = !containerAllowsOverflow
-            ? containerWidth - (scrolledX + bounding.width)
-            : window.innerWidth - (elOffsetRect.left + bounding.width);
-        if (canAlign.spaceOnRight < 0) {
-            canAlign.left = false;
-        }
-        // Check for container and viewport for Right
-        canAlign.spaceOnLeft = !containerAllowsOverflow
-            ? scrolledX - bounding.width + elOffsetRect.width
-            : elOffsetRect.right - bounding.width;
-        if (canAlign.spaceOnLeft < 0) {
-            canAlign.right = false;
-        }
-        // Check for container and viewport for Top
-        canAlign.spaceOnBottom = !containerAllowsOverflow
-            ? containerHeight - (scrolledYTopEdge + bounding.height + offset)
-            : window.innerHeight - (elOffsetRect.top + bounding.height + offset);
-        if (canAlign.spaceOnBottom < 0) {
-            canAlign.top = false;
-        }
-        // Check for container and viewport for Bottom
-        canAlign.spaceOnTop = !containerAllowsOverflow
-            ? scrolledYBottomEdge - (bounding.height - offset)
-            : elOffsetRect.bottom - (bounding.height + offset);
-        if (canAlign.spaceOnTop < 0) {
-            canAlign.bottom = false;
-        }
-        return canAlign;
-    }
-    /**
-     * Retrieves target element id from trigger.
-     * @param trigger Trigger element.
-     */
-    static getIdFromTrigger(trigger) {
-        let id = trigger.dataset.target;
-        if (!id) {
-            id = trigger.getAttribute('href');
-            return id ? id.slice(1) : '';
-        }
-        return id;
-    }
-    /**
-     * Retrieves document scroll postion from top.
-     */
-    static getDocumentScrollTop() {
-        return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
-    }
-    /**
-     * Retrieves document scroll postion from left.
-     */
-    static getDocumentScrollLeft() {
-        return window.scrollX || document.documentElement.scrollLeft || document.body.scrollLeft || 0;
-    }
-    /**
-     * Fires the given function after a certain ammount of time.
-     * @param func Function to be fired.
-     * @param wait Wait time.
-     * @param options Additional options.
-     */
-    static throttle(func, wait, options = {}) {
-        let context, args, result, timeout = null, previous = 0;
-        const later = () => {
-            previous = options.leading === false ? 0 : new Date().getTime();
-            timeout = null;
-            result = func.apply(context, args);
-            context = args = null;
-        };
-        return (...args) => {
-            const now = new Date().getTime();
-            if (!previous && options.leading === false)
-                previous = now;
-            const remaining = wait - (now - previous);
-            if (remaining <= 0) {
-                clearTimeout(timeout);
-                timeout = null;
-                previous = now;
-                result = func.apply(this, args);
-            }
-            else if (!timeout && options.trailing !== false) {
-                timeout = setTimeout(later, remaining);
-            }
-            return result;
-        };
-    }
-    /**
-     * Renders confirm/close buttons with callback function
-     */
-    static createConfirmationContainer(container, confirmText, cancelText, onConfirm, onCancel) {
-        const confirmationButtonsContainer = document.createElement('div');
-        confirmationButtonsContainer.classList.add('confirmation-btns');
-        container.append(confirmationButtonsContainer);
-        this.createButton(confirmationButtonsContainer, cancelText, ['btn-cancel'], true, onCancel);
-        this.createButton(confirmationButtonsContainer, confirmText, ['btn-confirm'], true, onConfirm);
-    }
-    /**
-     * Renders a button with optional callback function
-     */
-    static createButton(container, text, className = [], visibility = true, callback = null) {
-        className = className.concat(['btn', 'waves-effect', 'text']);
-        const button = document.createElement('button');
-        button.className = className.join(' ');
-        button.style.visibility = visibility ? 'visible' : 'hidden';
-        button.type = 'button';
-        button.tabIndex = !!visibility ? 0 : -1;
-        button.innerText = text;
-        button.addEventListener('click', callback);
-        button.addEventListener('keypress', (e) => {
-            if (Utils.keys.ENTER.includes(e.key))
-                callback(e);
-        });
-        container.append(button);
-    }
-    static _setAbsolutePosition(origin, container, position, margin, transitionMovement, align = 'center') {
-        const originHeight = origin.offsetHeight, originWidth = origin.offsetWidth, containerHeight = container.offsetHeight, containerWidth = container.offsetWidth;
-        let xMovement = 0, yMovement = 0, targetTop = origin.getBoundingClientRect().top + Utils.getDocumentScrollTop(), targetLeft = origin.getBoundingClientRect().left + Utils.getDocumentScrollLeft();
-        if (position === 'top') {
-            targetTop += -containerHeight - margin;
-            if (align === 'center') {
-                targetLeft += originWidth / 2 - containerWidth / 2; // This is center align
-            }
-            yMovement = -transitionMovement;
-        }
-        else if (position === 'right') {
-            targetTop += originHeight / 2 - containerHeight / 2;
-            targetLeft = originWidth + margin;
-            xMovement = transitionMovement;
-        }
-        else if (position === 'left') {
-            targetTop += originHeight / 2 - containerHeight / 2;
-            targetLeft = -containerWidth - margin;
-            xMovement = -transitionMovement;
-        }
-        else {
-            targetTop += originHeight + margin;
-            if (align === 'center') {
-                targetLeft += originWidth / 2 - containerWidth / 2; // This is center align
-            }
-            yMovement = transitionMovement;
-        }
-        if (align === 'right') {
-            targetLeft += originWidth - containerWidth - margin;
-        }
-        const newCoordinates = Utils._repositionWithinScreen(targetLeft, targetTop, containerWidth, containerHeight, margin, transitionMovement, align);
-        container.style.top = newCoordinates.y + 'px';
-        container.style.left = newCoordinates.x + 'px';
-        return { x: xMovement, y: yMovement };
-    }
-    static _repositionWithinScreen(x, y, width, height, margin, transitionMovement, align) {
-        const scrollLeft = Utils.getDocumentScrollLeft();
-        const scrollTop = Utils.getDocumentScrollTop();
-        let newX = x - scrollLeft;
-        let newY = y - scrollTop;
-        const bounding = {
-            left: newX,
-            top: newY,
-            width: width,
-            height: height
-        };
-        let offset;
-        if (align === 'left' || align == 'center') {
-            offset = margin + transitionMovement;
-        }
-        else if (align === 'right') {
-            offset = margin - transitionMovement;
-        }
-        const edges = Utils.checkWithinContainer(document.body, bounding, offset);
-        if (edges.left) {
-            newX = offset;
-        }
-        else if (edges.right) {
-            newX -= newX + width - window.innerWidth;
-        }
-        if (edges.top) {
-            newY = offset;
-        }
-        else if (edges.bottom) {
-            newY -= newY + height - window.innerHeight;
-        }
-        return {
-            x: newX + scrollLeft,
-            y: newY + scrollTop
-        };
-    }
-}
-
-const _defaults$z = {
+const _defaults$y = {
     alignment: 'left',
     autoFocus: true,
     constrainWidth: true,
@@ -2201,7 +2887,7 @@ class Dropdown extends Component {
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$z;
+        return _defaults$y;
     }
     /**
      * Initializes instances of Dropdown.
@@ -3314,7 +4000,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('regular-btn'))
     customElements.define('regular-btn', class RegularBtn extends CrazyButton {
     });
 
-const _defaults$y = {
+const _defaults$x = {
     code: "",
     language: "plain",
     title: "",
@@ -3359,7 +4045,7 @@ class CodeCard extends Component {
         this._render();
         this.ready = this.update({});
     }
-    static get defaults() { return _defaults$y; }
+    static get defaults() { return _defaults$x; }
     static init(els, options = {}) {
         return super.init(els, options, CodeCard);
     }
@@ -3497,7 +4183,7 @@ class CodeCard extends Component {
     }
 }
 
-const _defaults$x = {
+const _defaults$w = {
     data: [], // Autocomplete data set
     onAutocomplete: null, // Callback for when autocompleted
     dropdownOptions: {
@@ -3557,7 +4243,7 @@ class Autocomplete extends Component {
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$x;
+        return _defaults$w;
     }
     /**
      * Initializes instances of Autocomplete.
@@ -5125,7 +5811,1522 @@ class ImageViewer {
     }
 }
 
-const _defaults$w = {
+const _defaults$v = {
+    classes: '',
+    dropdownOptions: {}
+};
+class FormSelect extends Component {
+    /** If this is a multiple select. */
+    isMultiple;
+    /**
+     * Label associated with the current select element.
+     * Is "null", if not detected.
+     */
+    labelEl;
+    /** Dropdown UL element. */
+    dropdownOptions;
+    /** Text input that shows current selected option. */
+    input;
+    /** Instance of the dropdown plugin for this select. */
+    dropdown;
+    /** The select wrapper element. */
+    wrapper;
+    selectOptions;
+    _values;
+    nativeTabIndex;
+    constructor(el, options) {
+        super(el, options, FormSelect);
+        if (this.el.classList.contains('browser-default'))
+            return;
+        this.el['M_FormSelect'] = this;
+        this.options = {
+            ...FormSelect.defaults,
+            ...options
+        };
+        this.isMultiple = this.el.multiple;
+        this.nativeTabIndex = this.el.tabIndex ?? -1;
+        this.el.tabIndex = -1;
+        this._values = [];
+        this._setupDropdown();
+        this._setupEventHandlers();
+    }
+    static get defaults() {
+        return _defaults$v;
+    }
+    /**
+     * Initializes instances of FormSelect.
+     * @param els HTML elements.
+     * @param options Component options.
+     */
+    static init(els, options = {}) {
+        return super.init(els, options, FormSelect);
+    }
+    static getInstance(el) {
+        return el['M_FormSelect'];
+    }
+    destroy() {
+        this._removeEventHandlers();
+        this._removeDropdown();
+        this.el['M_FormSelect'] = undefined;
+    }
+    _setupEventHandlers() {
+        this.dropdownOptions.querySelectorAll('li:not(.optgroup)').forEach((el) => {
+            el.addEventListener('click', this._handleOptionClick);
+            el.addEventListener('keydown', (e) => {
+                if (e.key === ' ' || e.key === 'Enter')
+                    this._handleOptionClick(e);
+            });
+        });
+        this.el.addEventListener('change', this._handleSelectChange);
+        this.input.addEventListener('click', this._handleInputClick);
+    }
+    _removeEventHandlers() {
+        this.dropdownOptions.querySelectorAll('li:not(.optgroup)').forEach((el) => {
+            el.removeEventListener('click', this._handleOptionClick);
+        });
+        this.el.removeEventListener('change', this._handleSelectChange);
+        this.input.removeEventListener('click', this._handleInputClick);
+    }
+    _handleSelectChange = () => {
+        this._setValueToInput();
+    };
+    _handleOptionClick = (e) => {
+        e.preventDefault();
+        const virtualOption = e.target.closest('li');
+        this._selectOptionElement(virtualOption);
+        e.stopPropagation();
+    };
+    _arraysEqual(a, b) {
+        if (a === b)
+            return true;
+        if (a == null || b == null)
+            return false;
+        if (a.length !== b.length)
+            return false;
+        for (let i = 0; i < a.length; ++i)
+            if (a[i] !== b[i])
+                return false;
+        return true;
+    }
+    _selectOptionElement(virtualOption) {
+        if (!virtualOption.classList.contains('disabled') &&
+            !virtualOption.classList.contains('optgroup')) {
+            const value = this._values.find((value) => value.optionEl === virtualOption);
+            const previousSelectedValues = this.getSelectedValues();
+            if (this.isMultiple) {
+                // Multi-Select
+                this._toggleEntryFromArray(value);
+            }
+            else {
+                // Single-Select
+                this._deselectAll();
+                this._selectValue(value);
+            }
+            // Refresh Input-Text
+            this._setValueToInput();
+            // Trigger Change-Event only when data is different
+            const actualSelectedValues = this.getSelectedValues();
+            const selectionHasChanged = !this._arraysEqual(previousSelectedValues, actualSelectedValues);
+            if (selectionHasChanged)
+                this.el.dispatchEvent(new Event('change', { bubbles: true, cancelable: true, composed: true })); // trigger('change');
+        }
+        if (!this.isMultiple)
+            this.dropdown.close();
+    }
+    _handleInputClick = () => {
+        if (this.dropdown && this.dropdown.isOpen) {
+            this._setValueToInput();
+            this._setSelectedStates();
+        }
+    };
+    _setupDropdown() {
+        this.labelEl = document.querySelector('[for="' + this.el.id + '"]');
+        this.wrapper = document.createElement('div');
+        this.wrapper.classList.add('select-wrapper', 'input-field');
+        if (this.options.classes.length > 0) {
+            this.wrapper.classList.add(...this.options.classes.split(' '));
+        }
+        this.el.before(this.wrapper);
+        // Move actual select element into overflow hidden wrapper
+        const hiddenDiv = document.createElement('div');
+        hiddenDiv.classList.add('hide-select');
+        this.wrapper.append(hiddenDiv);
+        hiddenDiv.appendChild(this.el);
+        if (this.el.disabled)
+            this.wrapper.classList.add('disabled');
+        this.selectOptions = (Array.from(this.el.children).filter((el) => ['OPTION', 'OPTGROUP'].includes(el.tagName)));
+        // Create dropdown
+        this.dropdownOptions = document.createElement('ul');
+        this.dropdownOptions.id = `select-options-${Utils.guid()}`;
+        this.dropdownOptions.setAttribute('popover', 'auto');
+        this.dropdownOptions.classList.add('dropdown-content', 'select-dropdown');
+        this.dropdownOptions.setAttribute('role', 'listbox');
+        this.dropdownOptions.ariaMultiSelectable = this.isMultiple.toString();
+        if (this.isMultiple)
+            this.dropdownOptions.classList.add('multiple-select-dropdown');
+        // Create dropdown structure
+        if (this.selectOptions.length > 0) {
+            this.selectOptions.forEach((realOption) => {
+                if (realOption.tagName === 'OPTION') {
+                    // Option
+                    const virtualOption = this._createAndAppendOptionWithIcon(realOption, this.isMultiple ? 'multiple' : undefined);
+                    this._addOptionToValues(realOption, virtualOption);
+                }
+                else if (realOption.tagName === 'OPTGROUP') {
+                    // Optgroup
+                    const groupId = 'opt-group-' + Utils.guid();
+                    const groupParent = document.createElement('li');
+                    groupParent.classList.add('optgroup');
+                    groupParent.tabIndex = -1;
+                    groupParent.setAttribute('role', 'group');
+                    groupParent.setAttribute('aria-labelledby', groupId);
+                    groupParent.innerHTML = `<span id="${groupId}" role="presentation">${realOption.getAttribute('label')}</span>`;
+                    this.dropdownOptions.append(groupParent);
+                    const groupChildren = [];
+                    const selectOptions = (Array.from(realOption.children).filter((el) => el.tagName === 'OPTION'));
+                    selectOptions.forEach((realOption) => {
+                        const virtualOption = this._createAndAppendOptionWithIcon(realOption, 'optgroup-option');
+                        const childId = 'opt-child-' + Utils.guid();
+                        virtualOption.id = childId;
+                        groupChildren.push(childId);
+                        this._addOptionToValues(realOption, virtualOption);
+                    });
+                    groupParent.setAttribute('aria-owns', groupChildren.join(' '));
+                }
+            });
+        }
+        this.wrapper.append(this.dropdownOptions);
+        // Add input dropdown
+        this.input = document.createElement('input');
+        this.input.id = 'm_select-input-' + Utils.guid();
+        this.input.classList.add('select-dropdown', 'dropdown-trigger', 'no-autoinit');
+        this.input.type = 'text';
+        this.input.readOnly = true;
+        this.input.setAttribute('data-target', this.dropdownOptions.id);
+        this.input.ariaReadOnly = 'true';
+        this.input.ariaRequired = this.el.hasAttribute('required').toString(); //setAttribute("aria-required", this.el.hasAttribute("required"));
+        if (this.el.disabled)
+            this.input.disabled = true; // 'true');
+        this.input.setAttribute('tabindex', this.nativeTabIndex.toString());
+        const attrs = this.el.attributes;
+        for (let i = 0; i < attrs.length; ++i) {
+            const attr = attrs[i];
+            if (attr.name.startsWith('aria-'))
+                this.input.setAttribute(attr.name, attr.value);
+        }
+        // Adds aria-attributes to input element
+        this.input.setAttribute('role', 'combobox');
+        this.input.ariaExpanded = 'false';
+        this.input.setAttribute('aria-owns', this.dropdownOptions.id);
+        this.input.setAttribute('aria-controls', this.dropdownOptions.id);
+        this.input.placeholder = ' ';
+        this.wrapper.prepend(this.input);
+        this._setValueToInput();
+        // Add caret
+        const dropdownIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); //document.createElement('svg')
+        dropdownIcon.classList.add('caret');
+        dropdownIcon.setAttribute('height', '24');
+        dropdownIcon.setAttribute('width', '24');
+        dropdownIcon.setAttribute('viewBox', '0 0 24 24');
+        dropdownIcon.ariaHidden = 'true';
+        dropdownIcon.innerHTML = `<path d="M7 10l5 5 5-5z"/><path d="M0 0h24v24H0z" fill="none"/>`;
+        this.wrapper.prepend(dropdownIcon);
+        // Initialize dropdown
+        if (!this.el.disabled) {
+            const dropdownOptions = { ...this.options.dropdownOptions };
+            dropdownOptions.coverTrigger = false;
+            const userOnOpenEnd = dropdownOptions.onOpenEnd;
+            const userOnCloseEnd = dropdownOptions.onCloseEnd;
+            // Add callback for centering selected option when dropdown content is scrollable
+            dropdownOptions.onOpenEnd = () => {
+                const selectedOption = this.dropdownOptions.querySelector('.selected');
+                if (selectedOption) {
+                    // Focus selected option in dropdown
+                    Utils.keyDown = true;
+                    this.dropdown.focusedIndex = [...selectedOption.parentNode.children].indexOf(selectedOption);
+                    this.dropdown._focusFocusedItem();
+                    Utils.keyDown = false;
+                    // Handle scrolling to selected option
+                    if (this.dropdown.isScrollable) {
+                        let scrollOffset = selectedOption.getBoundingClientRect().top -
+                            this.dropdownOptions.getBoundingClientRect().top; // scroll to selected option
+                        scrollOffset -= this.dropdownOptions.clientHeight / 2; // center in dropdown
+                        this.dropdownOptions.scrollTop = scrollOffset;
+                    }
+                }
+                this.input.ariaExpanded = 'true';
+                // Handle user declared onOpenEnd if needed
+                if (userOnOpenEnd && typeof userOnOpenEnd === 'function')
+                    userOnOpenEnd.call(this.dropdown, this.el);
+            };
+            // Add callback for reseting "expanded" state
+            dropdownOptions.onCloseEnd = () => {
+                this.input.ariaExpanded = 'false';
+                // Handle user declared onOpenEnd if needed
+                if (userOnCloseEnd && typeof userOnCloseEnd === 'function')
+                    userOnCloseEnd.call(this.dropdown, this.el);
+            };
+            // Prevent dropdown from closing too early
+            dropdownOptions.closeOnClick = false;
+            this.dropdown = Dropdown.init(this.input, dropdownOptions);
+        }
+        // Add initial selections
+        this._setSelectedStates();
+        // move label
+        if (this.labelEl)
+            this.input.after(this.labelEl);
+    }
+    _addOptionToValues(realOption, virtualOption) {
+        this._values.push({ el: realOption, optionEl: virtualOption });
+    }
+    _removeDropdown() {
+        this.wrapper.querySelector('.caret').remove();
+        this.input.remove();
+        this.dropdownOptions.remove();
+        this.wrapper.before(this.el);
+        this.wrapper.remove();
+    }
+    _createAndAppendOptionWithIcon(realOption, type) {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'option');
+        if (realOption.disabled) {
+            li.classList.add('disabled');
+            li.ariaDisabled = 'true';
+        }
+        if (type === 'optgroup-option')
+            li.classList.add(type);
+        // Text / Checkbox
+        const span = document.createElement('span');
+        span.innerHTML = realOption.innerHTML;
+        if (this.isMultiple && !realOption.disabled) {
+            span.innerHTML = `<label><input type="checkbox"><span>${realOption.innerHTML}</span></label>`;
+        }
+        li.appendChild(span);
+        // add Icon
+        const iconUrl = realOption.getAttribute('data-icon');
+        const classes = realOption.getAttribute('class')?.split(' ');
+        if (iconUrl) {
+            const img = document.createElement('img');
+            if (classes)
+                img.classList.add(...classes);
+            img.src = iconUrl;
+            img.ariaHidden = 'true';
+            li.prepend(img);
+        }
+        // Check for multiple type
+        this.dropdownOptions.append(li);
+        return li;
+    }
+    _selectValue(value) {
+        value.el.selected = true;
+        value.optionEl.classList.add('selected');
+        value.optionEl.ariaSelected = 'true'; // setAttribute("aria-selected", true);
+        const checkbox = value.optionEl.querySelector('input[type="checkbox"]');
+        if (checkbox)
+            checkbox.checked = true;
+    }
+    _deselectValue(value) {
+        value.el.selected = false;
+        value.optionEl.classList.remove('selected');
+        value.optionEl.ariaSelected = 'false'; //setAttribute("aria-selected", false);
+        const checkbox = value.optionEl.querySelector('input[type="checkbox"]');
+        if (checkbox)
+            checkbox.checked = false;
+    }
+    _deselectAll() {
+        this._values.forEach((value) => this._deselectValue(value));
+    }
+    _isValueSelected(value) {
+        const realValues = this.getSelectedValues();
+        return realValues.some((realValue) => realValue === value.el.value);
+    }
+    _toggleEntryFromArray(value) {
+        if (this._isValueSelected(value))
+            this._deselectValue(value);
+        else
+            this._selectValue(value);
+    }
+    _getSelectedOptions() {
+        // remove null, false, ... values
+        return Array.prototype.filter.call(this.el.selectedOptions, (realOption) => realOption);
+    }
+    _setValueToInput() {
+        const selectedRealOptions = this._getSelectedOptions();
+        const selectedOptionPairs = this._values.filter((value) => selectedRealOptions.indexOf(value.el) >= 0);
+        // Filter not disabled
+        const notDisabledOptionPairs = selectedOptionPairs.filter((op) => !op.el.disabled);
+        const texts = notDisabledOptionPairs.map((value) => value.optionEl.querySelector('span').innerText.trim());
+        // Set input-text to first Option with empty value which indicates a description like "choose your option"
+        if (texts.length === 0) {
+            const firstDisabledOption = this.el.querySelector('option:disabled');
+            if (firstDisabledOption && firstDisabledOption.value === '') {
+                this.input.value = firstDisabledOption.innerText;
+                return;
+            }
+        }
+        this.input.value = texts.join(', ');
+    }
+    _setSelectedStates() {
+        this._values.forEach((value) => {
+            const optionIsSelected = value.el.selected;
+            const cb = value.optionEl.querySelector('input[type="checkbox"]');
+            if (cb)
+                cb.checked = optionIsSelected;
+            if (optionIsSelected) {
+                this._activateOption(this.dropdownOptions, value.optionEl);
+            }
+            else {
+                value.optionEl.classList.remove('selected');
+                value.optionEl.ariaSelected = 'false'; // attr("aria-selected", 'false');
+            }
+        });
+    }
+    _activateOption(ul, li) {
+        if (!li)
+            return;
+        if (!this.isMultiple)
+            ul.querySelectorAll('li.selected').forEach((li) => li.classList.remove('selected'));
+        li.classList.add('selected');
+        li.ariaSelected = 'true';
+    }
+    getSelectedValues() {
+        return this._getSelectedOptions().map((realOption) => realOption.value);
+    }
+}
+
+const _defaults$u = {};
+function readRemoteSpec(el) {
+    const raw = el.dataset.selectRemote;
+    if (!raw)
+        return undefined;
+    try {
+        return JSON.parse(raw);
+    }
+    catch {
+        return undefined;
+    }
+}
+// @implement /Users/kzarshenas/Sites/CrazyProject/CrazyPHP/src/Front/Library/Utility/Form/Select.ts
+// Enhances an EXISTING native `<select class="tomselected">` with Tom
+// Select - searchable, taggable, remote-loading, dependent-field wiring,
+// clear button, drag-drop reorder. Ported in a somewhat scoped form: the
+// CrazyPHP source's remote-loading path goes through its own app-specific
+// Crazyrequest/Crazyurl HTTP-client and query-param helpers, which have no
+// equivalent in a standalone UI library - this version uses a plain
+// `fetch()` instead, keeping the same `data-select-remote` JSON shape
+// (url/value/label/search/dataKey) and the same `{{field}}` render-template
+// convention.
+//
+// Coexistence with FormSelect: `.tomselected` is a recognized exclusion
+// marker in FormSelect's own AutoInit selector (see src/index.ts), so a
+// `.tomselected` select is never picked up by FormSelect regardless of
+// init ordering. This constructor still defensively tears down any
+// FormSelect instance found on the same element, belt-and-suspenders, in
+// case that selector rule is ever violated by hand.
+//
+// Tom Select is an optional peerDependency, loaded on demand via
+// peer-loader.
+class TomSelectField extends Component {
+    tomSelect;
+    ready;
+    _dependsOnEl = null;
+    /** Popup whose scrolling must keep a body-mounted menu aligned. */
+    _dropdownScrollParent = null;
+    constructor(el, options) {
+        super(el, options, TomSelectField);
+        this.el.M_TomSelectField = this;
+        FormSelect.getInstance(this.el)?.destroy();
+        this.options = {
+            remote: readRemoteSpec(this.el),
+            ...TomSelectField.defaults,
+            ...options
+        };
+        this.ready = this._setup();
+    }
+    static get defaults() {
+        return _defaults$u;
+    }
+    static init(els, options = {}) {
+        return super.init(els, options, TomSelectField);
+    }
+    static getInstance(el) {
+        return el.M_TomSelectField;
+    }
+    /** Release the widget and its dependency and popup listeners. */
+    destroy() {
+        // Release the popup scroll listener before removing the dropdown.
+        this._dropdownScrollParent?.removeEventListener('scroll', this._handlePopupScroll, true);
+        // Release the retained popup after teardown.
+        this._dropdownScrollParent = null;
+        // Remove the dependency listener when the field owns one.
+        if (this._dependsOnEl) {
+            // Stop reloading choices after destruction.
+            this._dependsOnEl.removeEventListener('change', this._handleDependencyChange);
+        }
+        // Remove the enhanced control and any body-mounted menu.
+        this.tomSelect?.destroy();
+        // Release the component reference from its native select.
+        this.el.M_TomSelectField = undefined;
+    }
+    _handleDependencyChange = () => {
+        this.tomSelect?.clear();
+        this.tomSelect?.clearOptions();
+        this.tomSelect?.load?.('');
+    };
+    /** Keep portalled menus aligned with controls inside scrolling popups. */
+    _handlePopupScroll = () => {
+        // Reposition only while the enhanced select menu is visible.
+        if (this.tomSelect?.isOpen) {
+            // Use Tom Select's body-relative position calculation.
+            this.tomSelect.positionDropdown();
+        }
+    };
+    /** Let popup menus escape clipped content without overriding authored settings. */
+    _setupPopupDropdown(settings) {
+        // Locate the popup that owns this field.
+        const popup = this.el.closest('.swal2-popup');
+        // Keep ordinary form fields and explicit dropdown parents unchanged.
+        if (popup) {
+            // Portal popup menus only when the caller did not choose a parent.
+            if (settings.dropdownParent === undefined) {
+                // Render beyond the popup content's scrolling boundary.
+                settings.dropdownParent = 'body';
+            }
+            // Track popup scrolling for both default and explicitly portalled menus.
+            if (settings.dropdownParent === 'body') {
+                // Retain the event target for deterministic teardown.
+                this._dropdownScrollParent = popup;
+                // Capture nested scroll events that do not bubble to the window.
+                popup.addEventListener('scroll', this._handlePopupScroll, true);
+            }
+        }
+    }
+    /** Load the optional peer and enhance the native select. */
+    async _setup() {
+        // Resolve the optional Tom Select dependency.
+        const TomSelect = await loadPeer({
+            specifier: 'tom-select',
+            globalName: 'TomSelect',
+            feature: 'Select (Tom Select) enhancement',
+            cdnHint: '<script src="path/to/tom-select.complete.min.js"></script> (self-hosted - copy from node_modules/tom-select/dist/js/, or a CDN of your choice)'
+        }, () => import('tom-select'));
+        // Read the native field's enhancement flags.
+        const dataset = this.el.dataset;
+        // Merge authored settings over the shared defaults.
+        const settings = {
+            persist: false,
+            createOnBlur: true,
+            create: 'selectTag' in dataset,
+            plugins: {},
+            ...this.options.settings
+        };
+        // Enable the optional clear action.
+        if ('selectClear' in dataset) {
+            // Use the authored clear label when supplied.
+            settings.plugins.clear_button = { title: dataset.selectClear || 'Clear' };
+        }
+        // Enable editing and reordering for tag and multiple selectors.
+        if ('selectTag' in dataset || this.el.multiple) {
+            // Allow positioning the text cursor between selected items.
+            settings.plugins.caret_position = {};
+            // Allow reordering selected items.
+            settings.plugins.drag_drop = {};
+        }
+        // Preserve icon rendering for native icon selects.
+        if (this.el.classList.contains('icons')) {
+            // Render escaped option text and an optional icon.
+            const renderWithIcon = (data, escape) => {
+                // Prepare result.
+                let result = '';
+                // Escape the optional image source.
+                const icon = data.icon ? `<img src="${escape(String(data.icon))}" alt="" />` : '';
+                // Combine the icon with the escaped label.
+                result = `<div class="ts-option-content">${icon}<span>${escape(String(data.text ?? ''))}</span></div>`;
+                // Return result.
+                return result;
+            };
+            // Apply the same markup to choices and selected values.
+            settings.render = { ...settings.render, option: renderWithIcon, item: renderWithIcon };
+        }
+        // Read the optional remote source.
+        const remote = this.options.remote;
+        // Keep a pending local search from reopening the previous field after focus moves.
+        if (!remote && !settings.load && !this.el.multiple && ('selectOverflow' in dataset || 'selectCompact' in dataset)) {
+            // Filter immediately unless the caller chose a delay.
+            settings.refreshThrottle ??= 0;
+        }
+        // Configure remote choices when a source is provided.
+        if (remote) {
+            // Use the remote identifier field.
+            settings.valueField = remote.value;
+            // Apply an authored search field when present.
+            if (remote.search) {
+                // Search the configured remote property.
+                settings.searchField = [remote.search];
+            }
+            // Resolve template labels separately from plain property names.
+            if (remote.label && remote.label.includes('{{') && remote.label.includes('}}')) {
+                // Escape substituted remote values in the option template.
+                const renderTemplate = (data, escape) => `<div>${remote.label.replace(/\{\{(.*?)\}\}/g, (_m, key) => escape(String(data[key] ?? '')))}</div>`;
+                // Share the label template between choices and selected items.
+                settings.render = { option: renderTemplate, item: renderTemplate };
+            }
+            else {
+                // Use the configured label property directly.
+                settings.labelField = remote.label;
+            }
+            // Load choices through the optional remote endpoint.
+            settings.load = (query, callback) => {
+                // Read the remote response without changing the caller's source.
+                fetch(remote.url)
+                    .then(response => response.json())
+                    .then(value => {
+                    // Resolve the requested envelope or the conventional results property.
+                    const results = remote.dataKey
+                        ? remote.dataKey.split('.').reduce((acc, key) => acc && acc[key], value)
+                        : value?.results ?? value;
+                    // Supply only array responses to Tom Select.
+                    callback(Array.isArray(results) ? results : []);
+                })
+                    .catch(() => callback([]));
+            };
+        }
+        // Configure popup positioning before Tom Select mounts its dropdown.
+        this._setupPopupDropdown(settings);
+        // Enhance the native field using the resolved dropdown parent.
+        this.tomSelect = new TomSelect(this.el, settings);
+        // Preserve authored validation context on the control that receives focus.
+        for (const name of ['aria-invalid', 'aria-describedby', 'aria-errormessage']) {
+            // Read the native field's validation attribute.
+            const value = this.el.getAttribute(name);
+            // Copy only explicitly authored attributes.
+            if (value !== null) {
+                // Expose validation context on the focusable text control.
+                this.tomSelect.control_input.setAttribute(name, value);
+            }
+        }
+        // Watch the configured dependency after the widget is ready.
+        if (dataset.depends) {
+            // Locate the dependent field.
+            this._dependsOnEl = document.querySelector(dataset.depends);
+            // Reload choices when the dependent field changes.
+            this._dependsOnEl?.addEventListener('change', this._handleDependencyChange);
+        }
+    }
+}
+
+/**
+ * Cookie consent translations
+ *
+ * Resolve built-in and application copy without inspecting the browser locale.
+ * @package kmaterialize
+ * @author kekefreedog <kevin.zarshenas@gmail.com>
+ * @copyright 2026 Kévin Zarshenas
+ */
+/** Complete English defaults, including the accessible language selector label. */
+const english = {
+    title: 'Cookie preferences',
+    description: 'Essential cookies keep this site working. Choose which optional cookies to allow. You can change your choices at any time.',
+    policy: 'Privacy policy',
+    essential: 'Essential',
+    alwaysOn: 'Always on',
+    reject: 'Reject all',
+    accept: 'Accept all',
+    save: 'Save choices',
+    close: 'Close without saving',
+    language: 'Language'
+};
+/** Framework-owned copy only. Applications describe their own purposes. */
+const builtIn = {
+    en: { name: 'English', labels: english },
+    fr: {
+        name: 'Français',
+        labels: {
+            title: 'Préférences de cookies',
+            description: 'Les cookies essentiels assurent le fonctionnement du site. Choisissez les cookies facultatifs à autoriser. Vous pouvez modifier vos choix à tout moment.',
+            policy: 'Politique de confidentialité',
+            essential: 'Essentiels',
+            alwaysOn: 'Toujours actifs',
+            reject: 'Tout refuser',
+            accept: 'Tout accepter',
+            save: 'Enregistrer mes choix',
+            close: 'Fermer sans enregistrer',
+            language: 'Langue'
+        }
+    }
+};
+/**
+ * Normalize regional language tags from routers and translation providers.
+ * @param tag Application language code
+ * @returns {string} Normalized lookup key
+ */
+function normalize(tag) {
+    // Treat case and region separators consistently
+    const result = tag.trim().replace(/_/g, '-').toLowerCase();
+    // Return the lookup key
+    return result;
+}
+/**
+ * Resolve a language without changing consent or the configured category IDs.
+ * @param options Application translations and optional purpose definitions
+ * @param requested Preferred language
+ * @returns {CookieCopy} Localized labels and purpose text
+ */
+function resolveCookieCopy(options, requested) {
+    // Resolve the most specific available language first
+    const language = normalize(requested);
+    // Allow a framework to choose its own secondary language
+    const fallback = normalize(options.fallbackLanguage ?? 'en');
+    // Index application translations by normalized language
+    const custom = new Map(Object.entries(options.translations ?? {}).map(([tag, value]) => [normalize(tag), value]));
+    // Include all named languages in the optional picker
+    const names = new Map();
+    // Use native language names where supplied
+    for (const tag of new Set([...Object.keys(builtIn), ...custom.keys()])) {
+        // Preserve the registered tag for unnamed translations
+        names.set(tag, custom.get(tag)?.name ?? builtIn[tag]?.name ?? tag);
+    }
+    // Match a regional variant before its base language
+    const preferred = [language, language.split('-')[0]];
+    // Keep the English first visit independent of other configured languages
+    const candidates = language.split('-')[0] === 'en'
+        ? preferred
+        : [...preferred, fallback, fallback.split('-')[0], 'en'];
+    // Resolve less specific translations before more specific overrides
+    const chain = [...new Set(candidates)].filter((tag) => names.has(tag)).reverse();
+    // Prepare independent text for each configured purpose
+    const result = {
+        language: chain[chain.length - 1],
+        fallback: !preferred.some((tag) => names.has(tag)),
+        names,
+        labels: { ...english },
+        categories: options.categories.map((category) => ({ ...category }))
+    };
+    // Merge each level without losing untranslated fields
+    for (const tag of chain) {
+        // Look up the site's language-specific overrides
+        const translation = custom.get(tag);
+        // Combine library and application labels
+        Object.assign(result.labels, builtIn[tag]?.labels, translation?.labels);
+        // Match translated purposes by stable ID, regardless of order
+        for (const category of result.categories) {
+            // Read only display text from the translation
+            const copy = translation?.categories?.[category.id];
+            // Preserve the default name when a translation is incomplete
+            category.label = copy?.label ?? category.label;
+            // Preserve the explanation when only a name is translated
+            category.description = copy?.description ?? category.description;
+        }
+    }
+    // Keep existing explicit overrides independent of the selected language
+    Object.assign(result.labels, options.labels);
+    // Return the resolved presentation
+    return result;
+}
+
+/**
+ * Cookie preferences
+ *
+ * Collect optional choices without loading third-party services.
+ * @package   kmaterialize
+ * @author    kekefreedog <kevin.zarshenas@gmail.com>
+ * @copyright 2026 Kévin Zarshenas
+ */
+/**
+ * Dependances
+ */
+/**
+ * Manage one set of optional cookie purposes per storage key.
+ * @package kmaterialize
+ */
+class CookieConsent {
+    /** Private Parameters
+     ******************************************************
+     */
+    /** Current owner of each key on this page. */
+    static _instances = new Map();
+    /** Unique association for each language field and its floating label. */
+    static _nextPickerId = 0;
+    /** Native control remains usable until the optional peer loads. */
+    _picker;
+    /** Only the dialog owns this enhancement, including during AutoInit. */
+    _languageField;
+    /** Restore focus behavior after Tom Select's queued focus tasks. */
+    _pickerTimer;
+    /** Language picker setup for the current opening, including native fallback. */
+    ready = Promise.resolve();
+    /** Validated application settings. */
+    _options;
+    /** One switch per purpose in display order. */
+    _inputs = new Map();
+    /** Native focus containment and Escape handling. */
+    _dialog;
+    /** Resolved labels without any user preferences. */
+    _copy;
+    /** Update text in place to preserve input focus and unconfirmed selections. */
+    _translate;
+    /** Storage selected for the lifetime of this instance. */
+    _storage = null;
+    /** Last confirmed choices, including explicit refusals. */
+    _choices = null;
+    /** Scheduled expiry check for long-running pages. */
+    _timer;
+    /** Normalized storage key. */
+    _key;
+    /** Configured lifetime in milliseconds. */
+    _lifetime;
+    /**
+     * Prepare a dialog without mounting it on returning visits.
+     * @param options Application purposes and presentation
+     */
+    constructor(options) {
+        // Capture independent definitions for the lifetime of the dialog
+        this._options = {
+            ...options,
+            categories: options.categories.map((category) => ({ ...category }))
+        };
+        // Choose a separate key when multiple sites share an origin
+        this._key = options.storageKey ?? 'kmaterialize.cookie-consent';
+        // Use the same lifetime for every decision
+        this._lifetime = (options.maxAgeDays ?? 180) * 86400000;
+        // Check that each switch maps to exactly one recorded purpose
+        const ids = options.categories.map((category) => category.id);
+        // Reject invalid settings before replacing an active instance
+        if (!this._key.trim() ||
+            !Number.isSafeInteger(this._lifetime) ||
+            this._lifetime <= 0 ||
+            !ids.length ||
+            new Set(ids).size !== ids.length ||
+            ids.some((id) => !id.trim() || id === 'essential') ||
+            options.categories.some(({ label, description }) => !label.trim() || !description.trim())) {
+            // Identify the invalid configuration
+            throw new TypeError('Provide a key, a positive lifetime and described, unique optional purposes other than "essential".');
+        }
+        // Resolve English by default even if the host browser uses another language
+        this._copy = resolveCookieCopy(this._options, options.language ?? 'en');
+        // Keep server-side rendering independent of browser globals
+        if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+            // Create controls only in the browser
+            this._dialog = document.createElement('dialog');
+            // Build the controls and their text bindings
+            this._render(this._dialog);
+        }
+    }
+    /** Public Static Methods
+     ******************************************************
+     */
+    /**
+     * Restore choices and prompt only when a decision is missing.
+     * @param options Optional purposes, copy and persistence settings
+     * @returns {CookieConsent} Active preferences controller
+     */
+    static init(options) {
+        // Prepare the new instance before removing the old one
+        const result = new CookieConsent(options);
+        // Avoid registering server-side instances across requests
+        if (result._dialog) {
+            // Remove duplicate listeners and dialogs during SPA navigation
+            CookieConsent._instances.get(result._key)?.destroy();
+            // Register the active instance
+            CookieConsent._instances.set(result._key, result);
+            // Release listeners if the initial application callback or mounting fails
+            try {
+                // Connect storage and restore the initial state
+                result._start();
+            }
+            catch (error) {
+                // Remove the incomplete instance
+                result.destroy();
+                // Preserve the original application error
+                throw error;
+            }
+        }
+        else {
+            // Keep every optional purpose disabled until client-side initialization
+            options.onChange?.(null, false);
+            // Let the framework defer presentation to its mount hook
+            options.onFallback?.('ssr', result);
+        }
+        // Return the active controller
+        return result;
+    }
+    /** Public Methods
+     ******************************************************
+     */
+    /**
+     * Read the last explicit decision.
+     * @returns {CookiePreferences | null} Frozen choices or null before a decision
+     */
+    get preferences() {
+        // Read the confirmed choices independently of unsaved edits
+        const result = this._choices;
+        // Return the snapshot
+        return result;
+    }
+    /**
+     * Read the active language after regional and configured fallbacks.
+     * @returns {string} Normalized language tag
+     */
+    get language() {
+        // Read the resolved language
+        const result = this._copy.language;
+        // Return the current tag
+        return result;
+    }
+    /**
+     * Update displayed text without committing or discarding edits.
+     * @param language Language tag supplied by the host or picker
+     * @returns {void}
+     */
+    setLanguage(language) {
+        // Ignore calls from unmounted application components
+        if (CookieConsent._instances.get(this._key) === this) {
+            // Resolve the requested language and its fallback chain
+            const copy = resolveCookieCopy(this._options, language);
+            // Update the visible text only when the effective language changes
+            if (copy.language !== this.language) {
+                // Expose the new language before notifying the host
+                this._copy = copy;
+                // Preserve the original controls and focus
+                this._translate?.(copy);
+                // Let the host synchronize its language preference
+                this._options.onLanguageChange?.(copy.language);
+            }
+            // Report an unsupported language separately from an ordinary regional match
+            if (copy.fallback) {
+                // Expose the effective fallback language through the controller
+                this._options.onFallback?.('language', this);
+            }
+        }
+    }
+    /**
+     * Open the dialog with the last confirmed choices.
+     * @returns {void}
+     */
+    open() {
+        // Ignore stale references and repeated clicks
+        if (this._dialog && CookieConsent._instances.get(this._key) === this && !this._dialog.open) {
+            // Let a framework supply its own interface when native dialogs are unavailable
+            if (!document.body ||
+                typeof this._dialog.showModal !== 'function' ||
+                typeof this._dialog.close !== 'function') {
+                // Keep choices unchanged until an explicit decision
+                this._options.onFallback?.('dialog', this);
+            }
+            else {
+                // Discard any changes abandoned with Escape or Close
+                this._inputs.forEach((input, id) => (input.checked = this._choices?.[id] === true));
+                // Mount the dialog on demand
+                document.body.append(this._dialog);
+                // Handle hosts where the dialog API exists but cannot be used
+                try {
+                    // Let the browser handle keyboard focus and the backdrop
+                    this._dialog.showModal();
+                }
+                catch (error) {
+                    // Remove the failed native presentation
+                    this._dialog.remove();
+                    // Hand presentation back to the application
+                    this._options.onFallback?.('dialog', this, error);
+                }
+                // Notify only after a successful opening
+                if (this._dialog.open) {
+                    // Load the optional picker only after its label and select are mounted
+                    if (this._picker && !this._languageField) {
+                        // Expose enhancement readiness to framework hooks
+                        this.ready = this._enhancePicker(this._picker);
+                    }
+                    // Pass the controller even during the initial automatic opening
+                    this._options.onOpen?.(this);
+                }
+            }
+        }
+    }
+    /**
+     * Dismiss the dialog without changing preferences.
+     * @returns {void}
+     */
+    close() {
+        // Ignore repeated close requests
+        if (this._dialog?.open) {
+            // Restore native keyboard focus
+            this._dialog.close();
+            // Distinguish cancellation from a refusal
+            this._options.onClose?.('dismiss');
+        }
+    }
+    /**
+     * Confirm all optional purposes from an explicit user action.
+     * @returns {void}
+     */
+    acceptAll() {
+        // Share the native dialog's acceptance path
+        this._save('accept');
+    }
+    /**
+     * Refuse all optional purposes from an explicit user action.
+     * @returns {void}
+     */
+    rejectAll() {
+        // Share the native dialog's refusal path
+        this._save('reject');
+    }
+    /**
+     * Confirm an explicit selection from a framework-owned interface.
+     * @param choices Complete map of configured optional purposes
+     * @returns {void}
+     */
+    save(choices) {
+        // Reject partial or ambiguous decisions
+        if (!this._validChoices(choices)) {
+            // Keep the previous decision unchanged
+            throw new TypeError('Provide a boolean for every configured cookie category.');
+        }
+        // Copy only the configured choices into the decision
+        this._save('save', choices);
+    }
+    /**
+     * Clear this decision and turn off optional services.
+     * @returns {void}
+     */
+    reset() {
+        // Keep an obsolete instance from clearing a newer decision
+        if (CookieConsent._instances.get(this._key) === this) {
+            // Keep local withdrawal independent of storage and error reporting
+            try {
+                // Remove only this controller's entry
+                this._removeStored();
+            }
+            finally {
+                // Revoke the current choices
+                this._apply(null, false, 'reset');
+            }
+        }
+    }
+    /**
+     * Release the dialog and listeners without changing storage.
+     * @returns {void}
+     */
+    destroy() {
+        // Release resources only once and only from the active client instance
+        if (this._dialog && CookieConsent._instances.get(this._key) === this) {
+            // Unregister this controller
+            CookieConsent._instances.delete(this._key);
+            // Stop watching other tabs
+            window.removeEventListener('storage', this._onStorage);
+            // Stop pending expiry checks
+            window.clearTimeout(this._timer);
+            // Record whether the host needs a close notification
+            const wasOpen = this._dialog.open;
+            // Restore focus before removing the dialog
+            if (wasOpen) {
+                // Close only a mounted native dialog
+                this._dialog.close();
+            }
+            // Release a mounted Tom Select and its document listeners
+            if (this._languageField?.tomSelect) {
+                // Remove the generated control before detaching its parent
+                this._languageField.destroy();
+            }
+            // Discard any queued restoration for the detached field
+            window.clearTimeout(this._pickerTimer);
+            // Let pending setup detect that this instance has been disposed
+            this._languageField = undefined;
+            // Detach the generated markup
+            this._dialog.remove();
+            // Notify the host after cleanup
+            if (wasOpen) {
+                // Distinguish teardown from cancellation
+                this._options.onClose?.('destroy');
+            }
+        }
+    }
+    /** Private Methods | Persistence
+     ******************************************************
+     */
+    /**
+     * Connect a synchronous application store or the browser's local storage.
+     * @returns {void}
+     */
+    _start() {
+        // Respect an explicitly configured store, including memory-only mode
+        if (this._options.storage !== undefined) {
+            // Keep custom stores independent of browser storage events
+            this._storage = this._options.storage;
+        }
+        else {
+            // Access to localStorage itself can be denied
+            try {
+                // Capture the storage area for later event filtering
+                this._storage = window.localStorage;
+                // Follow changes from other tabs on the same origin
+                window.addEventListener('storage', this._onStorage);
+            }
+            catch (error) {
+                // Continue in memory when the browser blocks storage
+                this._options.onFallback?.('storage-read', this, error);
+            }
+        }
+        // Report the initial state even when all optional services must stay off
+        this._restore('init');
+        // Report an unavailable initial locale
+        if (this._copy.fallback) {
+            // Expose the resolved language to the application
+            this._options.onFallback?.('language', this);
+        }
+        // Respect applications that provide their own trigger
+        if (!this.preferences && this._options.autoOpen !== false) {
+            // Ask for a first decision
+            this.open();
+        }
+    }
+    /**
+     * Validate both restored data and externally supplied choices.
+     * @param choices Candidate preference map
+     * @returns {boolean} Whether all purposes have an explicit boolean decision
+     */
+    _validChoices(choices) {
+        // Require one own boolean property per configured purpose
+        const result = !!choices &&
+            typeof choices === 'object' &&
+            !Array.isArray(choices) &&
+            Object.keys(choices).length === this._options.categories.length &&
+            this._options.categories.every(({ id }) => Object.prototype.hasOwnProperty.call(choices, id) && typeof choices[id] === 'boolean');
+        // Return the validation result
+        return result;
+    }
+    /** Read the latest value after another tab changes or clears storage. */
+    _onStorage = (event) => {
+        // Handle a matching entry or a complete storage clear
+        if ((event.key === this._key || event.key === null) &&
+            event.storageArea === this._storage) {
+            // Re-read storage in case multiple changes were queued
+            this._restore('sync');
+        }
+    };
+    /**
+     * Accept only complete, unexpired choices for the current purposes.
+     * @param source Reason for this snapshot
+     * @returns {void}
+     */
+    _restore(source) {
+        // Start with all optional purposes disabled
+        let record = null;
+        // Allow private browsing or malformed entries to fall back to a new decision
+        try {
+            // Read the stored record as untrusted input
+            const value = JSON.parse(this._storage?.getItem(this._key) ?? 'null');
+            // Check the age against the original and the current retention limits
+            const now = Date.now();
+            // Require exactly the configured set of boolean preferences
+            if (value &&
+                value.version === (this._options.version ?? '1') &&
+                Number.isSafeInteger(value.savedAt) &&
+                Number.isSafeInteger(value.expiresAt) &&
+                value.savedAt <= now &&
+                this._validChoices(value.choices)) {
+                // Never extend a previous choice by increasing the configured lifetime
+                value.expiresAt = Math.min(value.expiresAt, value.savedAt + this._lifetime);
+                // Discard expired records
+                if (value.expiresAt > now) {
+                    // Restore a complete decision
+                    record = value;
+                }
+                else {
+                    // Remove expired data from the browser
+                    this._removeStored();
+                }
+            }
+        }
+        catch (error) {
+            // Report unreadable data while keeping optional services off
+            this._options.onFallback?.('storage-read', this, error);
+        }
+        finally {
+            // Keep revocation independent of errors thrown by fallback handlers
+            this._apply(record, record !== null, source);
+        }
+    }
+    /**
+     * Replace the stored decision after an explicit action.
+     * @param action Confirmed user action
+     * @param choices Optional selection from the host
+     * @returns {void}
+     */
+    _save(action, choices) {
+        // Ignore stale references after framework teardown
+        if (CookieConsent._instances.get(this._key) === this) {
+            // Timestamp the user action once
+            const savedAt = Date.now();
+            // Store only configured category IDs, decisions and validity information
+            const record = {
+                version: this._options.version ?? '1',
+                savedAt,
+                expiresAt: savedAt + this._lifetime,
+                choices: Object.fromEntries(Array.from(this._inputs, ([id, input]) => [
+                    id,
+                    action === 'save' ? choices?.[id] ?? input.checked : action === 'accept'
+                ]))
+            };
+            // Assume memory-only storage until the store accepts the write
+            let persisted = false;
+            // Support browsers with restricted storage
+            try {
+                // Allow deliberate memory-only mode
+                if (this._storage) {
+                    // Save refusals and approvals identically
+                    this._storage.setItem(this._key, JSON.stringify(record));
+                    // Mark this decision as durable
+                    persisted = true;
+                }
+            }
+            catch (error) {
+                // Avoid restoring an earlier approval after a failed withdrawal
+                this._removeStored();
+                // Surface the failed write to the host
+                this._options.onFallback?.('storage-write', this, error);
+            }
+            finally {
+                // Apply withdrawals even if the host's fallback handler throws
+                this._apply(record, persisted, action);
+            }
+        }
+    }
+    /**
+     * Forget this site's decision when storage is available.
+     * @returns {void}
+     */
+    _removeStored() {
+        // Attempt a targeted deletion
+        try {
+            // Preserve unrelated application data
+            this._storage?.removeItem(this._key);
+        }
+        catch (error) {
+            // Tell the host that an older stored decision may remain
+            this._options.onFallback?.('storage-remove', this, error);
+        }
+    }
+    /**
+     * Publish one frozen snapshot and schedule its expiry.
+     * @param record Decision to apply or null to disable all optional services
+     * @param persisted Whether the store retained this decision
+     * @param source Origin of the decision
+     * @returns {void}
+     */
+    _apply(record, persisted, source) {
+        // Cancel the previous record's expiry
+        window.clearTimeout(this._timer);
+        // Close pending edits when another decision supersedes them
+        const wasOpen = this._dialog?.open;
+        // Support hosts without native dialog methods
+        if (wasOpen && this._dialog) {
+            // Restore native keyboard focus
+            this._dialog.close();
+        }
+        // Retain a read-only snapshot for future openings
+        this._choices = record ? Object.freeze(record.choices) : null;
+        // Keep long-running pages within the configured lifetime
+        if (record) {
+            // Start checking this record's expiry
+            this._expireAt(record.expiresAt, persisted);
+        }
+        // Let the application start or stop individual services
+        this._options.onChange?.(this._choices, persisted);
+        // Keep local user actions distinct from restoration and synchronization
+        if (record && source === 'accept') {
+            // Report explicit approval
+            this._options.onAccept?.(record.choices, persisted);
+        }
+        else if (record && source === 'reject') {
+            // Report explicit refusal
+            this._options.onReject?.(record.choices, persisted);
+        }
+        else if (record && source === 'save') {
+            // Report an individual selection
+            this._options.onSave?.(record.choices, persisted);
+        }
+        else if (source === 'reset') {
+            // Report an explicit reset
+            this._options.onReset?.();
+        }
+        // Avoid reporting a close for an already hidden dialog
+        if (wasOpen && source !== 'init') {
+            // Identify the action that closed the prompt
+            this._options.onClose?.(source);
+        }
+    }
+    /**
+     * Split long lifetimes into delays supported by browser timers.
+     * @param deadline Expiration timestamp
+     * @param persisted Whether to recheck storage at expiry
+     * @returns {void}
+     */
+    _expireAt(deadline, persisted) {
+        // Recompute the delay after sleep or background throttling
+        const remaining = deadline - Date.now();
+        // Limit each timeout to a signed 32-bit delay
+        this._timer = window.setTimeout(() => {
+            // Check the deadline again when the timer fires
+            if (Date.now() < deadline) {
+                // Wait for the next interval
+                this._expireAt(deadline, persisted);
+            }
+            else if (persisted) {
+                // Preserve a newer decision saved in another tab
+                this._restore('expire');
+            }
+            else {
+                // Revoke a memory-only decision
+                this._apply(null, false, 'expire');
+            }
+        }, Math.min(remaining, 2147483647));
+    }
+    /** Private Methods | Dialog
+     ******************************************************
+     */
+    /**
+     * Enhance the mounted language selector through the shared Materialize adapter.
+     * @param picker Native selector associated with the localized label
+     * @returns {Promise<void>} Completion of enhancement or native fallback
+     */
+    async _enhancePicker(picker) {
+        // Keep a single required selection and the menu inside the native dialog
+        const field = TomSelectField.init(picker, {
+            settings: {
+                controlInput: null,
+                onDelete: () => false,
+                closeAfterSelect: true,
+                onDropdownClose: () => {
+                    // A fast Enter or Escape can precede Tom Select's queued focus handler
+                    const widget = this._languageField?.tomSelect;
+                    // Suppress reopening only while that focus task is pending
+                    if (widget?.ignoreFocus) {
+                        // A second open and close can arrive in the same keyboard turn
+                        window.clearTimeout(this._pickerTimer);
+                        // Keep focus on the combobox without expanding the menu again
+                        widget.settings.openOnFocus = false;
+                        // Restore the usual behavior for the next interaction
+                        this._pickerTimer = window.setTimeout(() => (widget.settings.openOnFocus = true), 0);
+                    }
+                }
+            }
+        });
+        // Reuse the same field on later openings
+        this._languageField = field;
+        // Support plain-script consumers without the optional peer
+        try {
+            // Wait for the shared peer loader and generated combobox
+            await field.ready;
+            // Dispose a late mount after navigation or replacement
+            if (this._languageField !== field) {
+                // Avoid destroying a widget twice
+                if (TomSelectField.getInstance(picker) === field) {
+                    // Remove document listeners attached after teardown
+                    field.destroy();
+                }
+            }
+            else if (field.tomSelect && field.tomSelect.getValue() !== this.language) {
+                // Respect changes made by the host while the module loaded
+                field.tomSelect.setValue(this.language, true);
+            }
+        }
+        catch (error) {
+            // Release the adapter and preserve the original select
+            field.destroy();
+            // Ignore failures from an obsolete instance
+            if (this._languageField === field) {
+                // Keep the native control for subsequent openings
+                this._picker = undefined;
+                // Drop the failed adapter
+                this._languageField = undefined;
+                // Restore the selected language on the native fallback
+                picker.value = this.language;
+                // Let frameworks report missing enhancement assets
+                this._options.onFallback?.('tom-select', this, error);
+            }
+        }
+    }
+    /**
+     * Build the dialog from plain text and native Materialize controls.
+     * @param dialog Native client-side dialog
+     * @returns {void}
+     */
+    _render(dialog) {
+        // Use the shared theme outside the legacy modal initializer
+        dialog.className = 'modal cookie-consent no-autoinit';
+        // Use the same dismissal path for Escape and the close button
+        dialog.addEventListener('cancel', (event) => {
+            // Handle the native cancel synchronously
+            event.preventDefault();
+            // Notify the host once
+            this.close();
+        });
+        // Keep dismissal independent of the three decision actions
+        const header = element$2('div', 'cookie-consent-heading');
+        // Provide a keyboard-accessible dismissal control
+        const close = element$2('button', 'btn btn-expressive btn-icon btn-icon-standard text cookie-consent-close', '×');
+        // Leave the previous choices intact
+        close.addEventListener('click', () => this.close());
+        // Bind translations to stable nodes so switching language preserves the active control
+        const title = element$2('h2');
+        // Keep the description separate from any policy link
+        const introduction = element$2('p', 'cookie-consent-description');
+        // Group the title and close button
+        header.append(title, close);
+        // Introduce the dialog
+        dialog.append(header);
+        // Exclude the dialog-owned field from both select initializers
+        const picker = element$2('select', 'tomselected no-autoinit');
+        // Prepare an accessible label in the selected language
+        const caption = element$2('label');
+        // Offer a language picker only when explicitly requested
+        if (this._options.showLanguageSelector) {
+            // Use the shared outlined field with a floating label
+            const row = element$2('div', 'input-field outlined cookie-consent-language');
+            // Keep the field unique across independent dialogs
+            picker.id = 'cookie-language-' + ++CookieConsent._nextPickerId;
+            // Let Tom Select transfer the label to its focusable control
+            caption.htmlFor = picker.id;
+            // Delay setup until the dialog has been mounted
+            this._picker = picker;
+            // Populate the available translations
+            for (const [tag, name] of this._copy.names) {
+                // Expose native language names to screen readers
+                const option = element$2('option', '', name);
+                // Configure the stable value and pronunciation
+                Object.assign(option, { value: tag, lang: tag });
+                // Include this language in the list
+                picker.append(option);
+            }
+            // Keep framework and visitor language changes on the same path
+            picker.addEventListener('change', () => this.setLanguage(picker.value));
+            // Follow the shared Materialize input and label order
+            row.append(picker, caption);
+            // Display the picker before the explanation
+            dialog.append(row);
+        }
+        // Show the translated introduction
+        dialog.append(introduction);
+        // Prepare an optional policy link
+        const policy = element$2('a', 'cookie-consent-policy');
+        // Offer a policy link without accepting arbitrary URL schemes
+        if (this._options.policyUrl) {
+            // Resolve relative paths against the current site
+            const url = new URL(this._options.policyUrl, document.baseURI);
+            // Allow only ordinary web links
+            if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+                // Reject unsafe or unsupported protocols
+                throw new TypeError('Cookie policy links must use HTTP or HTTPS.');
+            }
+            // Isolate the policy tab from the current page
+            Object.assign(policy, { href: url.href, target: '_blank', rel: 'noopener noreferrer' });
+            // Display the policy immediately below the introduction
+            dialog.append(policy);
+        }
+        // Distinguish the fixed essential row from optional switches
+        const essential = element$2('div', 'list-item cookie-consent-row');
+        // Keep the essential label and status available for language updates
+        const required = element$2('strong', 'list-content list-headline');
+        // Prepare the always-on explanation
+        const status = element$2('span', 'chip cookie-consent-status');
+        // Explain why this row has no switch
+        essential.append(required, status);
+        // Group all purposes together
+        const purposes = element$2('div', 'list switch cookie-consent-purposes');
+        // Show essential cookies first
+        purposes.append(essential);
+        // Keep translated text separate from the live checkboxes
+        const purposeText = [];
+        // Render one native checkbox for each optional purpose
+        for (const { id } of this._options.categories) {
+            // Make the entire row clickable
+            const row = element$2('label', 'list-item list-two-line list-interactive cookie-consent-row');
+            // Keep the description beside the switch
+            const text = element$2('span', 'list-content');
+            // Track the label container in the same order as the definitions
+            purposeText.push(text);
+            // Start new purposes switched off
+            const input = element$2('input');
+            // Enable standard keyboard interaction
+            input.type = 'checkbox';
+            // Track the switch without creating selectors from application data
+            this._inputs.set(id, input);
+            // Use the library's existing switch presentation
+            row.append(text, input, element$2('span', 'lever'));
+            // Separate each optional purpose with an inset Materialize divider
+            purposes.append(element$2('div', 'divider divider-line divider-middle'), row);
+        }
+        // Prepare the decision controls
+        const actions = element$2('div', 'cookie-consent-actions');
+        // Keep global acceptance and refusal equally prominent
+        const reject = element$2('button', 'btn btn-expressive tonal');
+        // Match the refusal control
+        const accept = element$2('button', 'btn btn-expressive tonal');
+        // Offer a separate action for individual selections
+        const save = element$2('button', 'btn btn-expressive outlined');
+        // Decline all optional purposes
+        reject.addEventListener('click', () => this.rejectAll());
+        // Allow all displayed optional purposes
+        accept.addEventListener('click', () => this.acceptAll());
+        // Confirm only the checked switches
+        save.addEventListener('click', () => this._save('save'));
+        // Keep keyboard and visual order identical
+        actions.append(reject, accept, save);
+        // Complete the dialog
+        dialog.append(purposes, actions);
+        // Change text in place without replacing inputs, listeners or the focused picker
+        this._translate = ({ language, labels, categories }) => {
+            // Identify the dialog's language for assistive technology
+            dialog.lang = language;
+            // Keep the accessible title synchronized
+            dialog.setAttribute('aria-label', labels.title);
+            // Describe dismissal in the active language
+            close.setAttribute('aria-label', labels.close);
+            // Keep the enhanced label and original value synchronized without a second change event
+            const widget = this._languageField?.tomSelect;
+            // Avoid resetting the active option when the user made the change
+            if (widget && widget.getValue() !== language) {
+                // Silently mirror the framework's selected language
+                widget.setValue(language, true);
+            }
+            else if (!widget) {
+                // Support initial rendering, pending setup and native fallback
+                picker.value = language;
+            }
+            // Update the fixed controls using plain text only
+            for (const [node, text] of [
+                [title, labels.title], [caption, labels.language], [introduction, labels.description],
+                [policy, labels.policy], [required, labels.essential], [status, labels.alwaysOn],
+                [reject, labels.reject], [accept, labels.accept], [save, labels.save]
+            ]) {
+                // Preserve the existing element
+                node.textContent = text;
+            }
+            // Update only the descriptive text beside each switch
+            categories.forEach(({ label, description }, index) => purposeText[index].replaceChildren(element$2('strong', 'list-headline', label), element$2('span', 'list-supporting', description)));
+        };
+        // Apply the resolved initial language
+        this._translate(this._copy);
+    }
+}
+/**
+ * Create a typed element without interpreting supplied text as markup.
+ * @param tag Native element name
+ * @param className Materialize classes
+ * @param text Plain text
+ * @returns {HTMLElement} Configured element
+ */
+function element$2(tag, className = '', text = '') {
+    // Create the requested native element
+    const result = document.createElement(tag);
+    // Apply the presentation and plain text
+    Object.assign(result, { className, textContent: text });
+    // Return the element
+    return result;
+}
+
+const _defaults$t = {
     active: true,
     label: 'Loading…',
     completeLabel: 'Ready'
@@ -5172,7 +7373,7 @@ class Loading extends Component {
             this.stop();
     }
     static get defaults() {
-        return _defaults$w;
+        return _defaults$t;
     }
     static init(els, options = {}) {
         return super.init(els, options, Loading);
@@ -5211,7 +7412,7 @@ class Loading extends Component {
     }
 }
 
-const _defaults$v = {
+const _defaults$s = {
     dismissible: true
 };
 /** A persistent, contextual feedback banner. */
@@ -5225,7 +7426,7 @@ class Alert extends Component {
         this._bindCloseButton();
     }
     static get defaults() {
-        return _defaults$v;
+        return _defaults$s;
     }
     static init(els, options = {}) {
         return super.init(els, options, Alert);
@@ -6275,7 +8476,7 @@ class Gantt extends Component {
     }
 }
 
-const _defaults$u = {
+const _defaults$r = {
     draggable: true
 };
 /** A lightweight, dependency-free board for columns of draggable cards. */
@@ -6358,7 +8559,7 @@ class Kanban extends Component {
             this._bindEvents();
     }
     static get defaults() {
-        return { ..._defaults$u, zoom: 1, minZoom: 0.5, maxZoom: 2 };
+        return { ..._defaults$r, zoom: 1, minZoom: 0.5, maxZoom: 2 };
     }
     /** Set the board scale, clamped to the configured limits. */
     setZoom(value) {
@@ -6489,7 +8690,7 @@ class Kanban extends Component {
     }
 }
 
-const _defaults$t = {
+const _defaults$q = {
     direction: 'top',
     hoverEnabled: true,
     toolbarEnabled: false
@@ -6536,7 +8737,7 @@ class FloatingActionButton extends Component {
         this.#setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$t;
+        return _defaults$q;
     }
     /**
      * Initializes instances of FloatingActionButton.
@@ -6707,7 +8908,7 @@ class FloatingActionButton extends Component {
     }
 }
 
-const _defaults$s = {
+const _defaults$p = {
     onOpen: null,
     onClose: null,
     inDuration: 225,
@@ -6743,7 +8944,7 @@ class Cards extends Component {
         }
     }
     static get defaults() {
-        return _defaults$s;
+        return _defaults$p;
     }
     /**
      * Initializes instances of Cards.
@@ -6854,7 +9055,7 @@ class Cards extends Component {
     }
 }
 
-const _defaults$r = {
+const _defaults$o = {
     duration: 200, // ms
     dist: -100, // zoom scale TODO: make this more intuitive as an option
     shift: 0, // spacing for center image
@@ -6956,7 +9157,7 @@ class Carousel extends Component {
         this._scroll(this.offset);
     }
     static get defaults() {
-        return _defaults$r;
+        return _defaults$o;
     }
     /**
      * Initializes instances of Carousel.
@@ -7428,7 +9629,7 @@ class Carousel extends Component {
 }
 
 var _a;
-const _defaults$q = {
+const _defaults$n = {
     data: [],
     placeholder: '',
     secondaryPlaceholder: '',
@@ -7482,7 +9683,7 @@ class Chips extends Component {
         }
     }
     static get defaults() {
-        return _defaults$q;
+        return _defaults$n;
     }
     /**
      * Initializes instances of Chips.
@@ -7765,7 +9966,7 @@ class Chips extends Component {
 }
 _a = Chips;
 
-const _defaults$p = {
+const _defaults$m = {
     accordion: true,
     onOpenStart: null,
     onOpenEnd: null,
@@ -7801,7 +10002,7 @@ class Collapsible extends Component {
         }
     }
     static get defaults() {
-        return _defaults$p;
+        return _defaults$m;
     }
     /**
      * Initializes instances of Collapsible.
@@ -7920,390 +10121,7 @@ class Collapsible extends Component {
     };
 }
 
-const _defaults$o = {
-    classes: '',
-    dropdownOptions: {}
-};
-class FormSelect extends Component {
-    /** If this is a multiple select. */
-    isMultiple;
-    /**
-     * Label associated with the current select element.
-     * Is "null", if not detected.
-     */
-    labelEl;
-    /** Dropdown UL element. */
-    dropdownOptions;
-    /** Text input that shows current selected option. */
-    input;
-    /** Instance of the dropdown plugin for this select. */
-    dropdown;
-    /** The select wrapper element. */
-    wrapper;
-    selectOptions;
-    _values;
-    nativeTabIndex;
-    constructor(el, options) {
-        super(el, options, FormSelect);
-        if (this.el.classList.contains('browser-default'))
-            return;
-        this.el['M_FormSelect'] = this;
-        this.options = {
-            ...FormSelect.defaults,
-            ...options
-        };
-        this.isMultiple = this.el.multiple;
-        this.nativeTabIndex = this.el.tabIndex ?? -1;
-        this.el.tabIndex = -1;
-        this._values = [];
-        this._setupDropdown();
-        this._setupEventHandlers();
-    }
-    static get defaults() {
-        return _defaults$o;
-    }
-    /**
-     * Initializes instances of FormSelect.
-     * @param els HTML elements.
-     * @param options Component options.
-     */
-    static init(els, options = {}) {
-        return super.init(els, options, FormSelect);
-    }
-    static getInstance(el) {
-        return el['M_FormSelect'];
-    }
-    destroy() {
-        this._removeEventHandlers();
-        this._removeDropdown();
-        this.el['M_FormSelect'] = undefined;
-    }
-    _setupEventHandlers() {
-        this.dropdownOptions.querySelectorAll('li:not(.optgroup)').forEach((el) => {
-            el.addEventListener('click', this._handleOptionClick);
-            el.addEventListener('keydown', (e) => {
-                if (e.key === ' ' || e.key === 'Enter')
-                    this._handleOptionClick(e);
-            });
-        });
-        this.el.addEventListener('change', this._handleSelectChange);
-        this.input.addEventListener('click', this._handleInputClick);
-    }
-    _removeEventHandlers() {
-        this.dropdownOptions.querySelectorAll('li:not(.optgroup)').forEach((el) => {
-            el.removeEventListener('click', this._handleOptionClick);
-        });
-        this.el.removeEventListener('change', this._handleSelectChange);
-        this.input.removeEventListener('click', this._handleInputClick);
-    }
-    _handleSelectChange = () => {
-        this._setValueToInput();
-    };
-    _handleOptionClick = (e) => {
-        e.preventDefault();
-        const virtualOption = e.target.closest('li');
-        this._selectOptionElement(virtualOption);
-        e.stopPropagation();
-    };
-    _arraysEqual(a, b) {
-        if (a === b)
-            return true;
-        if (a == null || b == null)
-            return false;
-        if (a.length !== b.length)
-            return false;
-        for (let i = 0; i < a.length; ++i)
-            if (a[i] !== b[i])
-                return false;
-        return true;
-    }
-    _selectOptionElement(virtualOption) {
-        if (!virtualOption.classList.contains('disabled') &&
-            !virtualOption.classList.contains('optgroup')) {
-            const value = this._values.find((value) => value.optionEl === virtualOption);
-            const previousSelectedValues = this.getSelectedValues();
-            if (this.isMultiple) {
-                // Multi-Select
-                this._toggleEntryFromArray(value);
-            }
-            else {
-                // Single-Select
-                this._deselectAll();
-                this._selectValue(value);
-            }
-            // Refresh Input-Text
-            this._setValueToInput();
-            // Trigger Change-Event only when data is different
-            const actualSelectedValues = this.getSelectedValues();
-            const selectionHasChanged = !this._arraysEqual(previousSelectedValues, actualSelectedValues);
-            if (selectionHasChanged)
-                this.el.dispatchEvent(new Event('change', { bubbles: true, cancelable: true, composed: true })); // trigger('change');
-        }
-        if (!this.isMultiple)
-            this.dropdown.close();
-    }
-    _handleInputClick = () => {
-        if (this.dropdown && this.dropdown.isOpen) {
-            this._setValueToInput();
-            this._setSelectedStates();
-        }
-    };
-    _setupDropdown() {
-        this.labelEl = document.querySelector('[for="' + this.el.id + '"]');
-        this.wrapper = document.createElement('div');
-        this.wrapper.classList.add('select-wrapper', 'input-field');
-        if (this.options.classes.length > 0) {
-            this.wrapper.classList.add(...this.options.classes.split(' '));
-        }
-        this.el.before(this.wrapper);
-        // Move actual select element into overflow hidden wrapper
-        const hiddenDiv = document.createElement('div');
-        hiddenDiv.classList.add('hide-select');
-        this.wrapper.append(hiddenDiv);
-        hiddenDiv.appendChild(this.el);
-        if (this.el.disabled)
-            this.wrapper.classList.add('disabled');
-        this.selectOptions = (Array.from(this.el.children).filter((el) => ['OPTION', 'OPTGROUP'].includes(el.tagName)));
-        // Create dropdown
-        this.dropdownOptions = document.createElement('ul');
-        this.dropdownOptions.id = `select-options-${Utils.guid()}`;
-        this.dropdownOptions.setAttribute('popover', 'auto');
-        this.dropdownOptions.classList.add('dropdown-content', 'select-dropdown');
-        this.dropdownOptions.setAttribute('role', 'listbox');
-        this.dropdownOptions.ariaMultiSelectable = this.isMultiple.toString();
-        if (this.isMultiple)
-            this.dropdownOptions.classList.add('multiple-select-dropdown');
-        // Create dropdown structure
-        if (this.selectOptions.length > 0) {
-            this.selectOptions.forEach((realOption) => {
-                if (realOption.tagName === 'OPTION') {
-                    // Option
-                    const virtualOption = this._createAndAppendOptionWithIcon(realOption, this.isMultiple ? 'multiple' : undefined);
-                    this._addOptionToValues(realOption, virtualOption);
-                }
-                else if (realOption.tagName === 'OPTGROUP') {
-                    // Optgroup
-                    const groupId = 'opt-group-' + Utils.guid();
-                    const groupParent = document.createElement('li');
-                    groupParent.classList.add('optgroup');
-                    groupParent.tabIndex = -1;
-                    groupParent.setAttribute('role', 'group');
-                    groupParent.setAttribute('aria-labelledby', groupId);
-                    groupParent.innerHTML = `<span id="${groupId}" role="presentation">${realOption.getAttribute('label')}</span>`;
-                    this.dropdownOptions.append(groupParent);
-                    const groupChildren = [];
-                    const selectOptions = (Array.from(realOption.children).filter((el) => el.tagName === 'OPTION'));
-                    selectOptions.forEach((realOption) => {
-                        const virtualOption = this._createAndAppendOptionWithIcon(realOption, 'optgroup-option');
-                        const childId = 'opt-child-' + Utils.guid();
-                        virtualOption.id = childId;
-                        groupChildren.push(childId);
-                        this._addOptionToValues(realOption, virtualOption);
-                    });
-                    groupParent.setAttribute('aria-owns', groupChildren.join(' '));
-                }
-            });
-        }
-        this.wrapper.append(this.dropdownOptions);
-        // Add input dropdown
-        this.input = document.createElement('input');
-        this.input.id = 'm_select-input-' + Utils.guid();
-        this.input.classList.add('select-dropdown', 'dropdown-trigger', 'no-autoinit');
-        this.input.type = 'text';
-        this.input.readOnly = true;
-        this.input.setAttribute('data-target', this.dropdownOptions.id);
-        this.input.ariaReadOnly = 'true';
-        this.input.ariaRequired = this.el.hasAttribute('required').toString(); //setAttribute("aria-required", this.el.hasAttribute("required"));
-        if (this.el.disabled)
-            this.input.disabled = true; // 'true');
-        this.input.setAttribute('tabindex', this.nativeTabIndex.toString());
-        const attrs = this.el.attributes;
-        for (let i = 0; i < attrs.length; ++i) {
-            const attr = attrs[i];
-            if (attr.name.startsWith('aria-'))
-                this.input.setAttribute(attr.name, attr.value);
-        }
-        // Adds aria-attributes to input element
-        this.input.setAttribute('role', 'combobox');
-        this.input.ariaExpanded = 'false';
-        this.input.setAttribute('aria-owns', this.dropdownOptions.id);
-        this.input.setAttribute('aria-controls', this.dropdownOptions.id);
-        this.input.placeholder = ' ';
-        this.wrapper.prepend(this.input);
-        this._setValueToInput();
-        // Add caret
-        const dropdownIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); //document.createElement('svg')
-        dropdownIcon.classList.add('caret');
-        dropdownIcon.setAttribute('height', '24');
-        dropdownIcon.setAttribute('width', '24');
-        dropdownIcon.setAttribute('viewBox', '0 0 24 24');
-        dropdownIcon.ariaHidden = 'true';
-        dropdownIcon.innerHTML = `<path d="M7 10l5 5 5-5z"/><path d="M0 0h24v24H0z" fill="none"/>`;
-        this.wrapper.prepend(dropdownIcon);
-        // Initialize dropdown
-        if (!this.el.disabled) {
-            const dropdownOptions = { ...this.options.dropdownOptions };
-            dropdownOptions.coverTrigger = false;
-            const userOnOpenEnd = dropdownOptions.onOpenEnd;
-            const userOnCloseEnd = dropdownOptions.onCloseEnd;
-            // Add callback for centering selected option when dropdown content is scrollable
-            dropdownOptions.onOpenEnd = () => {
-                const selectedOption = this.dropdownOptions.querySelector('.selected');
-                if (selectedOption) {
-                    // Focus selected option in dropdown
-                    Utils.keyDown = true;
-                    this.dropdown.focusedIndex = [...selectedOption.parentNode.children].indexOf(selectedOption);
-                    this.dropdown._focusFocusedItem();
-                    Utils.keyDown = false;
-                    // Handle scrolling to selected option
-                    if (this.dropdown.isScrollable) {
-                        let scrollOffset = selectedOption.getBoundingClientRect().top -
-                            this.dropdownOptions.getBoundingClientRect().top; // scroll to selected option
-                        scrollOffset -= this.dropdownOptions.clientHeight / 2; // center in dropdown
-                        this.dropdownOptions.scrollTop = scrollOffset;
-                    }
-                }
-                this.input.ariaExpanded = 'true';
-                // Handle user declared onOpenEnd if needed
-                if (userOnOpenEnd && typeof userOnOpenEnd === 'function')
-                    userOnOpenEnd.call(this.dropdown, this.el);
-            };
-            // Add callback for reseting "expanded" state
-            dropdownOptions.onCloseEnd = () => {
-                this.input.ariaExpanded = 'false';
-                // Handle user declared onOpenEnd if needed
-                if (userOnCloseEnd && typeof userOnCloseEnd === 'function')
-                    userOnCloseEnd.call(this.dropdown, this.el);
-            };
-            // Prevent dropdown from closing too early
-            dropdownOptions.closeOnClick = false;
-            this.dropdown = Dropdown.init(this.input, dropdownOptions);
-        }
-        // Add initial selections
-        this._setSelectedStates();
-        // move label
-        if (this.labelEl)
-            this.input.after(this.labelEl);
-    }
-    _addOptionToValues(realOption, virtualOption) {
-        this._values.push({ el: realOption, optionEl: virtualOption });
-    }
-    _removeDropdown() {
-        this.wrapper.querySelector('.caret').remove();
-        this.input.remove();
-        this.dropdownOptions.remove();
-        this.wrapper.before(this.el);
-        this.wrapper.remove();
-    }
-    _createAndAppendOptionWithIcon(realOption, type) {
-        const li = document.createElement('li');
-        li.setAttribute('role', 'option');
-        if (realOption.disabled) {
-            li.classList.add('disabled');
-            li.ariaDisabled = 'true';
-        }
-        if (type === 'optgroup-option')
-            li.classList.add(type);
-        // Text / Checkbox
-        const span = document.createElement('span');
-        span.innerHTML = realOption.innerHTML;
-        if (this.isMultiple && !realOption.disabled) {
-            span.innerHTML = `<label><input type="checkbox"><span>${realOption.innerHTML}</span></label>`;
-        }
-        li.appendChild(span);
-        // add Icon
-        const iconUrl = realOption.getAttribute('data-icon');
-        const classes = realOption.getAttribute('class')?.split(' ');
-        if (iconUrl) {
-            const img = document.createElement('img');
-            if (classes)
-                img.classList.add(...classes);
-            img.src = iconUrl;
-            img.ariaHidden = 'true';
-            li.prepend(img);
-        }
-        // Check for multiple type
-        this.dropdownOptions.append(li);
-        return li;
-    }
-    _selectValue(value) {
-        value.el.selected = true;
-        value.optionEl.classList.add('selected');
-        value.optionEl.ariaSelected = 'true'; // setAttribute("aria-selected", true);
-        const checkbox = value.optionEl.querySelector('input[type="checkbox"]');
-        if (checkbox)
-            checkbox.checked = true;
-    }
-    _deselectValue(value) {
-        value.el.selected = false;
-        value.optionEl.classList.remove('selected');
-        value.optionEl.ariaSelected = 'false'; //setAttribute("aria-selected", false);
-        const checkbox = value.optionEl.querySelector('input[type="checkbox"]');
-        if (checkbox)
-            checkbox.checked = false;
-    }
-    _deselectAll() {
-        this._values.forEach((value) => this._deselectValue(value));
-    }
-    _isValueSelected(value) {
-        const realValues = this.getSelectedValues();
-        return realValues.some((realValue) => realValue === value.el.value);
-    }
-    _toggleEntryFromArray(value) {
-        if (this._isValueSelected(value))
-            this._deselectValue(value);
-        else
-            this._selectValue(value);
-    }
-    _getSelectedOptions() {
-        // remove null, false, ... values
-        return Array.prototype.filter.call(this.el.selectedOptions, (realOption) => realOption);
-    }
-    _setValueToInput() {
-        const selectedRealOptions = this._getSelectedOptions();
-        const selectedOptionPairs = this._values.filter((value) => selectedRealOptions.indexOf(value.el) >= 0);
-        // Filter not disabled
-        const notDisabledOptionPairs = selectedOptionPairs.filter((op) => !op.el.disabled);
-        const texts = notDisabledOptionPairs.map((value) => value.optionEl.querySelector('span').innerText.trim());
-        // Set input-text to first Option with empty value which indicates a description like "choose your option"
-        if (texts.length === 0) {
-            const firstDisabledOption = this.el.querySelector('option:disabled');
-            if (firstDisabledOption && firstDisabledOption.value === '') {
-                this.input.value = firstDisabledOption.innerText;
-                return;
-            }
-        }
-        this.input.value = texts.join(', ');
-    }
-    _setSelectedStates() {
-        this._values.forEach((value) => {
-            const optionIsSelected = value.el.selected;
-            const cb = value.optionEl.querySelector('input[type="checkbox"]');
-            if (cb)
-                cb.checked = optionIsSelected;
-            if (optionIsSelected) {
-                this._activateOption(this.dropdownOptions, value.optionEl);
-            }
-            else {
-                value.optionEl.classList.remove('selected');
-                value.optionEl.ariaSelected = 'false'; // attr("aria-selected", 'false');
-            }
-        });
-    }
-    _activateOption(ul, li) {
-        if (!li)
-            return;
-        if (!this.isMultiple)
-            ul.querySelectorAll('li.selected').forEach((li) => li.classList.remove('selected'));
-        li.classList.add('selected');
-        li.ariaSelected = 'true';
-    }
-    getSelectedValues() {
-        return this._getSelectedOptions().map((realOption) => realOption.value);
-    }
-}
-
-const _defaults$n = {
+const _defaults$l = {
     margin: 5,
     transition: 10,
     duration: 250,
@@ -8320,7 +10138,7 @@ class DockedDisplayPlugin {
     constructor(el, container, options) {
         this.el = el;
         this.options = {
-            ..._defaults$n,
+            ..._defaults$l,
             ...options
         };
         this.container = document.createElement('div');
@@ -8382,7 +10200,7 @@ class DockedDisplayPlugin {
     };
 }
 
-const _defaults$m = {
+const _defaults$k = {
     classList: ['modal'],
     title: null,
     onOpen: null,
@@ -8397,7 +10215,7 @@ class ModalDisplayPlugin {
     constructor(el, container, options) {
         this.el = el;
         this.options = {
-            ..._defaults$m,
+            ..._defaults$k,
             ...options,
         };
         this.container = document.createElement('dialog');
@@ -8455,7 +10273,7 @@ class ModalDisplayPlugin {
     };
 }
 
-const _defaults$l = {
+const _defaults$j = {
     // the default output format for the input field value
     format: 'mmm dd, yyyy',
     // Used to create date object from current input string
@@ -8605,7 +10423,7 @@ class Datepicker extends Component {
         this._pickerSetup();
     }
     static get defaults() {
-        return _defaults$l;
+        return _defaults$j;
     }
     /**
      * Initializes instances of Datepicker.
@@ -9486,75 +11304,6 @@ class Datepicker extends Component {
     }
 }
 
-/** Opt-in copy action for explicitly authored text-field buttons. */
-let initialized$1 = false;
-function initInputCopyButtons() {
-    if (typeof document === 'undefined' || initialized$1)
-        return;
-    initialized$1 = true;
-    const pending = new WeakSet();
-    const feedback = new WeakMap();
-    document.addEventListener('click', async (event) => {
-        const target = event.target instanceof Element ? event.target : null;
-        const button = target?.closest('button[data-copy-target]');
-        if (!button || button.disabled)
-            return;
-        event.preventDefault();
-        if (pending.has(button))
-            return;
-        let input;
-        try {
-            input = document.querySelector(button.dataset.copyTarget);
-        }
-        catch {
-            return;
-        }
-        if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) || input.disabled)
-            return;
-        pending.add(button);
-        feedback.get(button)?.();
-        const icon = button.querySelector('i');
-        const originalIcon = icon?.textContent;
-        const originalLabel = button.getAttribute('aria-label');
-        let success = false;
-        try {
-            await navigator.clipboard.writeText(input.value);
-            success = true;
-        }
-        catch {
-            // Report failure without displaying or logging the field's contents.
-        }
-        finally {
-            pending.delete(button);
-        }
-        if (!button.isConnected)
-            return;
-        const message = success ? 'Copied' : 'Unable to copy';
-        button.setAttribute('aria-label', message);
-        if (icon)
-            icon.textContent = success ? 'check' : 'error_outline';
-        const status = document.createElement('span');
-        status.className = 'input-copy-status';
-        status.setAttribute('role', 'status');
-        button.after(status);
-        status.textContent = message;
-        const restore = () => {
-            clearTimeout(timer);
-            if (icon)
-                icon.textContent = originalIcon;
-            if (originalLabel === null)
-                button.removeAttribute('aria-label');
-            else
-                button.setAttribute('aria-label', originalLabel);
-            status.remove();
-            feedback.delete(button);
-        };
-        const timer = setTimeout(restore, 2000);
-        feedback.set(button, restore);
-        button.dispatchEvent(new CustomEvent('inputcopy', { bubbles: true, detail: { success } }));
-    });
-}
-
 /** Decorative native fieldset notches; the original input and label remain accessible. */
 function initOutlinedNotches() {
     if (typeof document === 'undefined')
@@ -9596,42 +11345,65 @@ function initOutlinedNotches() {
             if (field)
                 position(field);
         }));
+        // Synchronize one outline across native inputs and enhanced select lifecycles.
         const sync = (field) => {
-            const input = field.querySelector(':scope > input:not([type=checkbox]):not([type=radio]):not([type=hidden]), :scope > textarea');
+            // Measure the visible wrapper for Tom Select and the input itself for native fields.
+            const input = field.querySelector(':scope > input:not([type=checkbox]):not([type=radio]):not([type=hidden]), :scope > textarea, :scope > select.tomselected + .ts-wrapper');
+            // Keep the original label accessible to the control.
             const label = input?.nextElementSibling;
-            const old = entries.get(field);
-            if (!field.isConnected || !field.matches(selector) || !input || label?.tagName !== 'LABEL') {
-                if (old) {
-                    resize.unobserve(old.input);
-                    old.outline.remove();
-                    entries.delete(field);
-                    field.classList.remove('has-outlined-notch');
-                }
-                return;
-            }
-            if (old && old.input !== input) {
-                resize.unobserve(old.input);
-                old.outline.remove();
-                entries.delete(field);
-            }
+            // Restrict outlines to connected controls with an adjacent label.
+            const active = field.isConnected && field.matches(selector) && label?.tagName === 'LABEL';
+            // Reuse the outline while the same control remains mounted.
             let entry = entries.get(field);
-            if (!entry) {
-                const outline = document.createElement('fieldset');
-                outline.className = 'input-outline';
-                outline.setAttribute('aria-hidden', 'true');
-                const legend = document.createElement('legend');
-                legend.appendChild(document.createElement('span'));
-                outline.appendChild(legend);
-                entry = { input, outline };
-                entries.set(field, entry);
-                field.appendChild(outline);
-                field.classList.add('has-outlined-notch');
-                resize.observe(input);
+            // Release a removed or replaced control before observing its replacement.
+            if (entry && (!active || entry.input !== input)) {
+                // Stop measuring the previous control.
+                resize.unobserve(entry.input);
+                // Remove the previous legend and border.
+                entry.outline.remove();
+                // Release the cached control.
+                entries.delete(field);
+                // Restore the default border until the next outline is mounted.
+                field.classList.remove('has-outlined-notch');
+                // Allow a replacement control to create its own outline.
+                entry = undefined;
             }
-            const text = entry.outline.querySelector('span');
-            if (text.textContent !== label.textContent)
-                text.textContent = label.textContent;
-            position(field);
+            // Synchronize the current control only while its label is available.
+            if (active) {
+                // Create the decorative border once per mounted control.
+                if (!entry) {
+                    // Use the browser's native fieldset cutout.
+                    const outline = document.createElement('fieldset');
+                    // Apply the shared outline styles.
+                    outline.className = 'input-outline';
+                    // Keep the duplicate text out of the accessibility tree.
+                    outline.setAttribute('aria-hidden', 'true');
+                    // Size the cutout from the visible caption.
+                    const legend = document.createElement('legend');
+                    // Reserve the padding around the caption.
+                    legend.appendChild(document.createElement('span'));
+                    // Attach the legend to its fieldset.
+                    outline.appendChild(legend);
+                    // Associate the decorative outline with its visible control.
+                    entry = { input, outline };
+                    // Retain the association across label and class changes.
+                    entries.set(field, entry);
+                    // Preserve the adjacency of the control and its label.
+                    field.appendChild(outline);
+                    // Suppress the control's original border.
+                    field.classList.add('has-outlined-notch');
+                    // Follow changes in width and wrapped selection height.
+                    resize.observe(input);
+                }
+                // Read the existing legend caption.
+                const text = entry.outline.querySelector('span');
+                // Ignore unrelated mutations inside the control.
+                if (text.textContent !== label.textContent)
+                    // Mirror only plain text into the hidden legend.
+                    text.textContent = label.textContent;
+                // Position the outline using the current control bounds.
+                position(field);
+            }
         };
         document.querySelectorAll(selector).forEach(sync);
         const observer = new MutationObserver(records => {
@@ -9935,7 +11707,7 @@ class Forms {
     }
 }
 
-const _defaults$k = {
+const _defaults$i = {
     inDuration: 275,
     outDuration: 200,
     onOpenStart: null,
@@ -9985,7 +11757,7 @@ class Materialbox extends Component {
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$k;
+        return _defaults$i;
     }
     /**
      * Initializes instances of MaterialBox.
@@ -10287,7 +12059,7 @@ class Materialbox extends Component {
     };
 }
 
-const _defaults$j = {
+const _defaults$h = {
     opacity: 0.5,
     inDuration: 250,
     outDuration: 250,
@@ -10312,7 +12084,7 @@ class Modal extends Component {
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$j;
+        return _defaults$h;
     }
     static init(els, options = {}) {
         return super.init(els, options, Modal);
@@ -10355,7 +12127,7 @@ class Modal extends Component {
     static { }
 }
 
-const _defaults$i = {
+const _defaults$g = {
     edge: 'left',
     draggable: true,
     dragTargetWidth: '10px',
@@ -10411,7 +12183,7 @@ class Sidenav extends Component {
         Sidenav._sidenavs.push(this);
     }
     static get defaults() {
-        return _defaults$i;
+        return _defaults$g;
     }
     /**
      * Initializes instances of Sidenav.
@@ -10808,7 +12580,7 @@ class Sidenav extends Component {
     }
 }
 
-const _defaults$h = {
+const _defaults$f = {
     indicators: true,
     height: 400,
     duration: 500,
@@ -10900,7 +12672,7 @@ class Slider extends Component {
         this.start();
     }
     static get defaults() {
-        return _defaults$h;
+        return _defaults$f;
     }
     /**
      * Initializes instances of Slider.
@@ -11147,7 +12919,7 @@ class Slider extends Component {
     };
 }
 
-const _defaults$g = {
+const _defaults$e = {
     duration: 300,
     onShow: null,
     swipeable: false,
@@ -11162,6 +12934,10 @@ class Tabs extends Component {
     _tabsCarousel;
     _activeTabLink;
     _content;
+    /** Optional edge tabs occupy part of the scrollable strip. */
+    _frozenLeft;
+    _frozenRight;
+    _tabObserver;
     constructor(el, options) {
         super(el, options, Tabs);
         this.el['M_Tabs'] = this;
@@ -11181,13 +12957,17 @@ class Tabs extends Component {
         else {
             this._setupNormalTabs();
         }
+        // Resolve the optional edge tabs before measuring the selected link
+        this._frozenLeft = this.el.querySelector(':scope > .tab.tab-freeze-left');
+        // Keep both edges independent
+        this._frozenRight = this.el.querySelector(':scope > .tab.tab-freeze-right');
         // Setup tabs indicator after content to ensure accurate widths
         this._setTabsAndTabWidth();
         this._createIndicator();
         this._setupEventHandlers();
     }
     static get defaults() {
-        return _defaults$g;
+        return _defaults$e;
     }
     /**
      * Initializes instances of Tabs.
@@ -11221,27 +13001,107 @@ class Tabs extends Component {
     _setupEventHandlers() {
         window.addEventListener('resize', this._handleWindowResize);
         this.el.addEventListener('click', this._handleTabClick);
-        // map vertical scrolling to horizontal scrolling because no scrollbar is shown on desktop
-        this.el.addEventListener('wheel', (event) => {
-            if (event.deltaY !== 0) {
-                event.preventDefault();
-                this.el.scrollLeft += event.deltaY * 1;
+        // Map vertical scrolling to the horizontal tab bar
+        this.el.addEventListener('wheel', this._handleWheel);
+        // Keep ordinary tab bars free of frozen-tab listeners
+        if (this._frozenLeft || this._frozenRight) {
+            // Follow a frozen selection while its siblings move
+            this.el.addEventListener('scroll', this._handleFrozenScroll, { passive: true });
+            // Reveal keyboard focus before it passes behind a frozen tab
+            this.el.addEventListener('focusin', this._handleTabFocus);
+            // Account for font loads and container resizes without a window resize
+            if (typeof ResizeObserver !== 'undefined') {
+                // Reuse the normal geometry update
+                this._tabObserver = new ResizeObserver(this._handleWindowResize);
+                // Watch the strip and its tab widths
+                this._tabObserver.observe(this.el);
+                // Track the labels that determine the selected tab's position
+                this._tabLinks.forEach((link) => this._tabObserver.observe(link));
             }
-        });
+        }
     }
     _removeEventHandlers() {
         window.removeEventListener('resize', this._handleWindowResize);
         this.el.removeEventListener('click', this._handleTabClick);
+        // Release scroll and focus listeners before reinitialization
+        this.el.removeEventListener('wheel', this._handleWheel);
+        // Stop following a frozen selection
+        this.el.removeEventListener('scroll', this._handleFrozenScroll);
+        // Stop revealing focused links
+        this.el.removeEventListener('focusin', this._handleTabFocus);
+        // Release observed elements
+        this._tabObserver?.disconnect();
     }
-    _handleWindowResize = () => {
-        if (!this._activeTabLink || !this._indicator)
-            return;
-        this._setTabsAndTabWidth();
-        if (this._tabWidth !== 0 && this._tabsWidth !== 0) {
-            this._indicator.style.left = this._calcLeftPos(this._activeTabLink) + 'px';
-            this._indicator.style.right = this._calcRightPos(this._activeTabLink) + 'px';
+    /** Keep native trackpad scrolling and support a vertical mouse wheel. */
+    _handleWheel = (event) => {
+        // Let the browser handle horizontal gestures, zoom and strips that already fit
+        if (!event.ctrlKey &&
+            !event.defaultPrevented &&
+            Math.abs(event.deltaY) > Math.abs(event.deltaX) &&
+            this.el.scrollWidth > this.el.clientWidth) {
+            // Keep the surrounding page still
+            event.preventDefault();
+            // Scroll the strip once per event
+            this.el.scrollLeft += event.deltaY;
         }
     };
+    /** Keep the selected tab visible when the strip changes width. */
+    _handleWindowResize = () => {
+        // Skip empty or retired tab bars
+        if (this._activeTabLink && this._indicator) {
+            // Refresh the available width
+            this._setTabsAndTabWidth();
+            // Ignore hidden containers until they have a layout
+            if (this._tabWidth && this._tabsWidth) {
+                // Align the indicator with the new geometry
+                this._positionIndicator();
+            }
+        }
+    };
+    /** Keep the native underline on a stationary edge while the strip scrolls. */
+    _handleFrozenScroll = () => {
+        // Identify the selected list item
+        const tab = this._activeTabLink?.parentElement;
+        // Normal tabs and their indicator already scroll together
+        if (tab && (tab === this._frozenLeft || tab === this._frozenRight)) {
+            // Follow the scroll without replaying the tab transition
+            this._indicator.style.transition = 'none';
+            // Recalculate the sticky item's offset inside the strip
+            this._positionIndicator();
+        }
+    };
+    /** Reveal keyboard focus even before the user activates the link. */
+    _handleTabFocus = (event) => {
+        // Limit this behavior to the bar's own tab links
+        if (event.target instanceof HTMLAnchorElement && event.target.parentElement?.parentElement === this.el) {
+            // Scroll only this strip
+            this._revealTab(event.target);
+        }
+    };
+    /** Scroll the minimum distance needed to clear both frozen edges. */
+    _revealTab(link) {
+        // Leave pinned links and non-overflowing bars in place
+        if (link.parentElement !== this._frozenLeft && link.parentElement !== this._frozenRight &&
+            this.el.scrollWidth > this.el.clientWidth) {
+            // Measure the visible region between the two optional edges
+            const strip = this.el.getBoundingClientRect();
+            // Exclude the left tab
+            const left = this._frozenLeft?.getBoundingClientRect().right ?? strip.left;
+            // Exclude the right tab
+            const right = this._frozenRight?.getBoundingClientRect().left ?? strip.right;
+            // Locate the link using the same coordinate system
+            const bounds = link.getBoundingClientRect();
+            // Reveal the leading edge of labels wider than the available space
+            if (bounds.left < left || bounds.width > right - left) {
+                // Align the left edge
+                this.el.scrollLeft += bounds.left - left;
+            }
+            else if (bounds.right > right) {
+                // Reveal the trailing edge
+                this.el.scrollLeft += bounds.right - right;
+            }
+        }
+    }
     _handleTabClick = (e) => {
         let tabLink = e.target;
         if (!tabLink)
@@ -11305,8 +13165,7 @@ class Tabs extends Component {
         indicator.classList.add('indicator');
         this.el.appendChild(indicator);
         this._indicator = indicator;
-        this._indicator.style.left = this._calcLeftPos(this._activeTabLink) + 'px';
-        this._indicator.style.right = this._calcRightPos(this._activeTabLink) + 'px';
+        this._positionIndicator();
     }
     _setupActiveTabLink() {
         // If the location.hash matches one of the links, use that as the active tab.
@@ -11405,6 +13264,22 @@ class Tabs extends Component {
     _setTabsAndTabWidth() {
         this._tabsWidth = this.el.getBoundingClientRect().width;
         this._tabWidth = Math.max(this._tabsWidth, this.el.scrollWidth) / this._tabLinks.length;
+        // Reveal restored or programmatically selected tabs between frozen edges
+        if ((this._frozenLeft || this._frozenRight) && this._activeTabLink) {
+            // Keep the selected tab reachable
+            this._revealTab(this._activeTabLink);
+        }
+    }
+    /** Sticky list items become the offset parent of their links. */
+    _positionIndicator() {
+        // Resolve the active link's tab
+        const tab = this._activeTabLink.parentElement;
+        // Measure the sticky item itself to obtain its position relative to the strip
+        const target = tab === this._frozenLeft || tab === this._frozenRight ? tab : this._activeTabLink;
+        // Align the native indicator's leading edge
+        this._indicator.style.left = this._calcLeftPos(target) + 'px';
+        // Preserve the measured width for variable-length labels
+        this._indicator.style.right = this._calcRightPos(target) + 'px';
     }
     _calcRightPos(el) {
         return Math.ceil(this._tabsWidth - el.offsetLeft - el.getBoundingClientRect().width);
@@ -11433,8 +13308,7 @@ class Tabs extends Component {
         this._indicator.style.transition = `
       left ${this.options.duration}ms ease-out ${leftDelay}ms,
       right ${this.options.duration}ms ease-out ${rightDelay}ms`;
-        this._indicator.style.left = this._calcLeftPos(this._activeTabLink) + 'px';
-        this._indicator.style.right = this._calcRightPos(this._activeTabLink) + 'px';
+        this._positionIndicator();
     }
     /**
      * Show tab content that corresponds to the tab with the id.
@@ -11447,7 +13321,7 @@ class Tabs extends Component {
     }
 }
 
-const _defaults$f = {
+const _defaults$d = {
     dialRadius: 135,
     outerRadius: 105,
     innerRadius: 70,
@@ -11534,7 +13408,7 @@ class Timepicker extends Component {
         this._pickerSetup();
     }
     static get defaults() {
-        return _defaults$f;
+        return _defaults$d;
     }
     /**
      * Initializes instances of Timepicker.
@@ -11716,12 +13590,12 @@ class Timepicker extends Component {
             /*const confirmationBtnsContainer = document.createElement('div');
           confirmationBtnsContainer.classList.add('confirmation-btns');
           this.footer.append(confirmationBtnsContainer);
-      
+
           const cancelButton = this._createButton(this.options.i18n.cancel, '');
           cancelButton.classList.add('timepicker-close');
           cancelButton.addEventListener('click', this.close);
           confirmationBtnsContainer.appendChild(cancelButton);
-      
+
           const doneButton = this._createButton(this.options.i18n.done, '');
           doneButton.classList.add('timepicker-close');
           //doneButton.addEventListener('click', this._finishSelection);
@@ -12140,7 +14014,7 @@ class Timepicker extends Component {
     }
 }
 
-const _defaults$e = {
+const _defaults$c = {
     text: '',
     displayLength: 4000,
     inDuration: 300,
@@ -12193,7 +14067,7 @@ class Toast {
         this._setTimer();
     }
     static get defaults() {
-        return _defaults$e;
+        return _defaults$c;
     }
     static getInstance(el) {
         return el['M_Toast'];
@@ -12385,275 +14259,6 @@ class Toast {
     }
 }
 
-const _defaults$d = {
-    exitDelay: 200,
-    enterDelay: 0,
-    text: '',
-    margin: 5,
-    inDuration: 250,
-    outDuration: 200,
-    position: 'bottom',
-    transitionMovement: 10,
-    opacity: 1
-};
-class Tooltip extends Component {
-    /**
-     * If tooltip is open.
-     */
-    isOpen;
-    /**
-     * If tooltip is hovered.
-     */
-    isHovered;
-    /**
-     * If tooltip is focused.
-     */
-    isFocused;
-    tooltipEl;
-    _exitDelayTimeout;
-    _enterDelayTimeout;
-    xMovement;
-    yMovement;
-    constructor(el, options) {
-        super(el, options, Tooltip);
-        this.el['M_Tooltip'] = this;
-        this.options = {
-            ...Tooltip.defaults,
-            ...this._getAttributeOptions(),
-            ...options
-        };
-        this.isOpen = false;
-        this.isHovered = false;
-        this.isFocused = false;
-        this._appendTooltipEl();
-        this._setupEventHandlers();
-    }
-    static get defaults() {
-        return _defaults$d;
-    }
-    /**
-     * Initializes instances of Tooltip.
-     * @param els HTML elements.
-     * @param options Component options.
-     */
-    static init(els, options = {}) {
-        return super.init(els, options, Tooltip);
-    }
-    static getInstance(el) {
-        return el['M_Tooltip'];
-    }
-    destroy() {
-        this.tooltipEl.remove();
-        this._removeEventHandlers();
-        this.el['M_Tooltip'] = undefined;
-    }
-    _appendTooltipEl() {
-        this.tooltipEl = document.createElement('div');
-        this.tooltipEl.classList.add('material-tooltip');
-        const tooltipContentEl = this.options.tooltipId
-            ? document.getElementById(this.options.tooltipId)
-            : document.createElement('div');
-        this.tooltipEl.append(tooltipContentEl);
-        tooltipContentEl.style.display = '';
-        tooltipContentEl.classList.add('tooltip-content');
-        this._setTooltipContent(tooltipContentEl);
-        this.tooltipEl.appendChild(tooltipContentEl);
-        document.body.appendChild(this.tooltipEl);
-    }
-    _setTooltipContent(tooltipContentEl) {
-        if (this.options.tooltipId)
-            return;
-        tooltipContentEl.innerText = this.options.text;
-    }
-    _updateTooltipContent() {
-        this._setTooltipContent(this.tooltipEl.querySelector('.tooltip-content'));
-    }
-    _setupEventHandlers() {
-        this.el.addEventListener('mouseenter', this._handleMouseEnter);
-        this.el.addEventListener('mouseleave', this._handleMouseLeave);
-        this.el.addEventListener('focus', this._handleFocus, true);
-        this.el.addEventListener('blur', this._handleBlur, true);
-    }
-    _removeEventHandlers() {
-        this.el.removeEventListener('mouseenter', this._handleMouseEnter);
-        this.el.removeEventListener('mouseleave', this._handleMouseLeave);
-        this.el.removeEventListener('focus', this._handleFocus, true);
-        this.el.removeEventListener('blur', this._handleBlur, true);
-    }
-    /**
-     * Show tooltip.
-     */
-    open = (isManual) => {
-        if (this.isOpen)
-            return;
-        isManual = isManual === undefined ? true : undefined; // Default value true
-        this.isOpen = true;
-        // Update tooltip content with HTML attribute options
-        this.options = { ...this.options, ...this._getAttributeOptions() };
-        this._updateTooltipContent();
-        this._setEnterDelayTimeout(isManual);
-    };
-    /**
-     * Hide tooltip.
-     */
-    close = () => {
-        if (!this.isOpen)
-            return;
-        this.isHovered = false;
-        this.isFocused = false;
-        this.isOpen = false;
-        this._setExitDelayTimeout();
-    };
-    _setExitDelayTimeout() {
-        clearTimeout(this._exitDelayTimeout);
-        this._exitDelayTimeout = setTimeout(() => {
-            if (this.isHovered || this.isFocused)
-                return;
-            this._animateOut();
-        }, this.options.exitDelay);
-    }
-    _setEnterDelayTimeout(isManual) {
-        clearTimeout(this._enterDelayTimeout);
-        this._enterDelayTimeout = setTimeout(() => {
-            if (!this.isHovered && !this.isFocused && !isManual)
-                return;
-            this._animateIn();
-        }, this.options.enterDelay);
-    }
-    _positionTooltip() {
-        const tooltip = this.tooltipEl;
-        const origin = this.el, originHeight = origin.offsetHeight, originWidth = origin.offsetWidth, tooltipHeight = tooltip.offsetHeight, tooltipWidth = tooltip.offsetWidth, margin = this.options.margin;
-        this.xMovement = 0;
-        this.yMovement = 0;
-        let targetTop = origin.getBoundingClientRect().top + Utils.getDocumentScrollTop();
-        let targetLeft = origin.getBoundingClientRect().left + Utils.getDocumentScrollLeft();
-        if (this.options.position === 'top') {
-            targetTop += -tooltipHeight - margin;
-            targetLeft += originWidth / 2 - tooltipWidth / 2;
-            this.yMovement = -this.options.transitionMovement;
-        }
-        else if (this.options.position === 'right') {
-            targetTop += originHeight / 2 - tooltipHeight / 2;
-            targetLeft += originWidth + margin;
-            this.xMovement = this.options.transitionMovement;
-        }
-        else if (this.options.position === 'left') {
-            targetTop += originHeight / 2 - tooltipHeight / 2;
-            targetLeft += -tooltipWidth - margin;
-            this.xMovement = -this.options.transitionMovement;
-        }
-        else {
-            targetTop += originHeight + margin;
-            targetLeft += originWidth / 2 - tooltipWidth / 2;
-            this.yMovement = this.options.transitionMovement;
-        }
-        const newCoordinates = this._repositionWithinScreen(targetLeft, targetTop, tooltipWidth, tooltipHeight);
-        tooltip.style.top = newCoordinates.y + 'px';
-        tooltip.style.left = newCoordinates.x + 'px';
-    }
-    _repositionWithinScreen(x, y, width, height) {
-        const scrollLeft = Utils.getDocumentScrollLeft();
-        const scrollTop = Utils.getDocumentScrollTop();
-        let newX = x - scrollLeft;
-        let newY = y - scrollTop;
-        const bounding = {
-            left: newX,
-            top: newY,
-            width: width,
-            height: height
-        };
-        const offset = this.options.margin + this.options.transitionMovement;
-        const edges = Utils.checkWithinContainer(document.body, bounding, offset);
-        if (edges.left) {
-            newX = offset;
-        }
-        else if (edges.right) {
-            newX -= newX + width - window.innerWidth;
-        }
-        if (edges.top) {
-            newY = offset;
-        }
-        else if (edges.bottom) {
-            newY -= newY + height - window.innerHeight;
-        }
-        return {
-            x: newX + scrollLeft,
-            y: newY + scrollTop
-        };
-    }
-    _animateIn() {
-        this._positionTooltip();
-        this.tooltipEl.style.visibility = 'visible';
-        const duration = this.options.inDuration;
-        // easeOutCubic
-        this.tooltipEl.style.transition = `
-      transform ${duration}ms ease-out,
-      opacity ${duration}ms ease-out`;
-        setTimeout(() => {
-            this.tooltipEl.style.transform = `translateX(${this.xMovement}px) translateY(${this.yMovement}px)`;
-            this.tooltipEl.style.opacity = (this.options.opacity || 1).toString();
-        }, 1);
-    }
-    _animateOut() {
-        const duration = this.options.outDuration;
-        // easeOutCubic
-        this.tooltipEl.style.transition = `
-      transform ${duration}ms ease-out,
-      opacity ${duration}ms ease-out`;
-        setTimeout(() => {
-            this.tooltipEl.style.transform = `translateX(0px) translateY(0px)`;
-            this.tooltipEl.style.opacity = '0';
-        }, 1);
-        /*
-        anim.remove(this.tooltipEl);
-        anim({
-          targets: this.tooltipEl,
-          opacity: 0,
-          translateX: 0,
-          translateY: 0,
-          duration: this.options.outDuration,
-          easing: 'easeOutCubic'
-        });
-        */
-    }
-    _handleMouseEnter = () => {
-        this.isHovered = true;
-        this.isFocused = false; // Allows close of tooltip when opened by focus.
-        this.open(false);
-    };
-    _handleMouseLeave = () => {
-        this.isHovered = false;
-        this.isFocused = false; // Allows close of tooltip when opened by focus.
-        this.close();
-    };
-    _handleFocus = () => {
-        if (Utils.tabPressed) {
-            this.isFocused = true;
-            this.open(false);
-        }
-    };
-    _handleBlur = () => {
-        this.isFocused = false;
-        this.close();
-    };
-    _getAttributeOptions() {
-        const attributeOptions = {};
-        const tooltipTextOption = this.el.getAttribute('data-tooltip');
-        const tooltipId = this.el.getAttribute('data-tooltip-id');
-        const positionOption = this.el.getAttribute('data-position');
-        if (tooltipTextOption) {
-            attributeOptions.text = tooltipTextOption;
-        }
-        if (positionOption) {
-            attributeOptions.position = positionOption;
-        }
-        if (tooltipId) {
-            attributeOptions.tooltipId = tooltipId;
-        }
-        return attributeOptions;
-    }
-}
-
 /** Keep the decimal point stable without changing the submitted range value. */
 function formatRangeNumber(input) {
     if (input.step === 'any')
@@ -12715,7 +14320,7 @@ function clearRangeReadout(field) {
     rangeReadouts.get(field)?.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
     rangeReadouts.delete(field);
 }
-const _defaults$c = { showValue: true, showTicks: false };
+const _defaults$b = { showValue: true, showTicks: false };
 /** Material-styled native range input. */
 class Range extends Component {
     value;
@@ -12831,7 +14436,7 @@ class Range extends Component {
         // Synchronize the initial value and geometry
         this.update();
     }
-    static get defaults() { return { ..._defaults$c }; }
+    static get defaults() { return { ..._defaults$b }; }
     static init(els, options = {}) {
         return super.init(els, options, Range);
     }
@@ -13407,7 +15012,7 @@ class RangeInterval extends Component {
  */
 /** Dependencies */
 /** Default presentation and matching behavior. */
-const _defaults$b = {
+const _defaults$a = {
     icon: "search",
     iconRight: null,
     clearable: true,
@@ -13612,7 +15217,7 @@ class SearchInput extends Component {
     /** Read default options. */
     static get defaults() {
         // Prepare result
-        const result = _defaults$b;
+        const result = _defaults$a;
         // Return result
         return result;
     }
@@ -14086,7 +15691,7 @@ class SearchInput extends Component {
     };
 }
 
-const _defaults$a = {};
+const _defaults$9 = {};
 // @implement /Users/kzarshenas/Sites/RodeoFx/rodeo_toolkit_2/app/Environment/Partials/PlanningToolbar.ts
 // Generic track indicators and search ownership, with all search behavior
 // delegated to SearchInput instead of the application filter/state system.
@@ -14126,7 +15731,7 @@ class Toolbar extends Component {
         }
     }
     static get defaults() {
-        return _defaults$a;
+        return _defaults$9;
     }
     static init(els, options = {}) {
         return super.init(els, options, Toolbar);
@@ -14295,7 +15900,7 @@ class Toolbar extends Component {
     }
 }
 
-const _defaults$9 = {
+const _defaults$8 = {
     showLabel: 'Show password',
     hideLabel: 'Hide password'
 };
@@ -14337,7 +15942,7 @@ class PasswordInput extends Component {
         }
     }
     static get defaults() {
-        return _defaults$9;
+        return _defaults$8;
     }
     static init(els, options = {}) {
         return super.init(els, options, PasswordInput);
@@ -14425,7 +16030,7 @@ const FR_FR = {
     'aria:hue': 'curseur de sélection de teinte',
     'aria:opacity': "curseur de sélection d'opacité"
 };
-const _defaults$8 = {
+const _defaults$7 = {
     theme: 'classic',
     opacity: true,
     swatches: [
@@ -14473,7 +16078,7 @@ class ColorInput extends Component {
         this.ready = this._setup();
     }
     static get defaults() {
-        return _defaults$8;
+        return _defaults$7;
     }
     static init(els, options = {}) {
         return super.init(els, options, ColorInput);
@@ -14571,7 +16176,7 @@ class ColorInput extends Component {
     }
 }
 
-const _defaults$7 = {};
+const _defaults$6 = {};
 let activeAirDatepickerField;
 // @implement /Users/kzarshenas/Sites/CrazyProject/CrazyPHP/src/Front/Library/Utility/Form/Date.ts
 // Enhances `<input type="text" data-type="date" data-date-picker="air-datepicker">`
@@ -14591,13 +16196,17 @@ class AirDatepickerField extends Component {
     ready;
     _triggers;
     _handleOutsideClick = (e) => {
-        const calendarEl = document.querySelector('.air-datepicker');
-        const clickedTrigger = this._triggers.some(trigger => trigger.contains(e.target));
-        if (calendarEl instanceof HTMLElement &&
-            !calendarEl.contains(e.target) &&
-            !this.el.contains(e.target) &&
-            !clickedTrigger) {
-            this.picker?.hide();
+        // Check only the calendar that owns this field
+        if (this.picker?.visible) {
+            // Changing months can replace the clicked cell before the event reaches the document
+            const path = e.composedPath();
+            // Keep clicks on the calendar, field and its triggers inside the picker
+            if (!path.includes(this.picker.$datepicker) &&
+                !path.includes(this.el) &&
+                !this._triggers.some(trigger => path.includes(trigger))) {
+                // Dismiss the calendar on an outside click
+                this.picker.hide();
+            }
         }
     };
     constructor(el, options) {
@@ -14614,7 +16223,7 @@ class AirDatepickerField extends Component {
         this.ready = this._setup();
     }
     static get defaults() {
-        return _defaults$7;
+        return _defaults$6;
     }
     static init(els, options = {}) {
         return super.init(els, options, AirDatepickerField);
@@ -14722,7 +16331,7 @@ class AirDatepickerField extends Component {
     }
 }
 
-const _defaults$6 = {
+const _defaults$5 = {
     plugins: []
 };
 // Each plugin needs its own literal `import('literal-string')` call (see
@@ -14778,7 +16387,7 @@ class FileInput extends Component {
         this.ready = this._setup();
     }
     static get defaults() {
-        return _defaults$6;
+        return _defaults$5;
     }
     static init(els, options = {}) {
         return super.init(els, options, FileInput);
@@ -14888,227 +16497,6 @@ class FileInput extends Component {
             .map((f) => f.filename)
             .join(', ');
     };
-}
-
-const _defaults$5 = {};
-function readRemoteSpec(el) {
-    const raw = el.dataset.selectRemote;
-    if (!raw)
-        return undefined;
-    try {
-        return JSON.parse(raw);
-    }
-    catch {
-        return undefined;
-    }
-}
-// @implement /Users/kzarshenas/Sites/CrazyProject/CrazyPHP/src/Front/Library/Utility/Form/Select.ts
-// Enhances an EXISTING native `<select class="tomselected">` with Tom
-// Select - searchable, taggable, remote-loading, dependent-field wiring,
-// clear button, drag-drop reorder. Ported in a somewhat scoped form: the
-// CrazyPHP source's remote-loading path goes through its own app-specific
-// Crazyrequest/Crazyurl HTTP-client and query-param helpers, which have no
-// equivalent in a standalone UI library - this version uses a plain
-// `fetch()` instead, keeping the same `data-select-remote` JSON shape
-// (url/value/label/search/dataKey) and the same `{{field}}` render-template
-// convention.
-//
-// Coexistence with FormSelect: `.tomselected` is a recognized exclusion
-// marker in FormSelect's own AutoInit selector (see src/index.ts), so a
-// `.tomselected` select is never picked up by FormSelect regardless of
-// init ordering. This constructor still defensively tears down any
-// FormSelect instance found on the same element, belt-and-suspenders, in
-// case that selector rule is ever violated by hand.
-//
-// Tom Select is an optional peerDependency, loaded on demand via
-// peer-loader.
-class TomSelectField extends Component {
-    tomSelect;
-    ready;
-    _dependsOnEl = null;
-    /** Popup whose scrolling must keep a body-mounted menu aligned. */
-    _dropdownScrollParent = null;
-    constructor(el, options) {
-        super(el, options, TomSelectField);
-        this.el.M_TomSelectField = this;
-        FormSelect.getInstance(this.el)?.destroy();
-        this.options = {
-            remote: readRemoteSpec(this.el),
-            ...TomSelectField.defaults,
-            ...options
-        };
-        this.ready = this._setup();
-    }
-    static get defaults() {
-        return _defaults$5;
-    }
-    static init(els, options = {}) {
-        return super.init(els, options, TomSelectField);
-    }
-    static getInstance(el) {
-        return el.M_TomSelectField;
-    }
-    /** Release the widget and its dependency and popup listeners. */
-    destroy() {
-        // Release the popup scroll listener before removing the dropdown.
-        this._dropdownScrollParent?.removeEventListener('scroll', this._handlePopupScroll, true);
-        // Release the retained popup after teardown.
-        this._dropdownScrollParent = null;
-        // Remove the dependency listener when the field owns one.
-        if (this._dependsOnEl) {
-            // Stop reloading choices after destruction.
-            this._dependsOnEl.removeEventListener('change', this._handleDependencyChange);
-        }
-        // Remove the enhanced control and any body-mounted menu.
-        this.tomSelect?.destroy();
-        // Release the component reference from its native select.
-        this.el.M_TomSelectField = undefined;
-    }
-    _handleDependencyChange = () => {
-        this.tomSelect?.clear();
-        this.tomSelect?.clearOptions();
-        this.tomSelect?.load?.('');
-    };
-    /** Keep portalled menus aligned with controls inside scrolling popups. */
-    _handlePopupScroll = () => {
-        // Reposition only while the enhanced select menu is visible.
-        if (this.tomSelect?.isOpen) {
-            // Use Tom Select's body-relative position calculation.
-            this.tomSelect.positionDropdown();
-        }
-    };
-    /** Let popup menus escape clipped content without overriding authored settings. */
-    _setupPopupDropdown(settings) {
-        // Locate the popup that owns this field.
-        const popup = this.el.closest('.swal2-popup');
-        // Keep ordinary form fields and explicit dropdown parents unchanged.
-        if (popup) {
-            // Portal popup menus only when the caller did not choose a parent.
-            if (settings.dropdownParent === undefined) {
-                // Render beyond the popup content's scrolling boundary.
-                settings.dropdownParent = 'body';
-            }
-            // Track popup scrolling for both default and explicitly portalled menus.
-            if (settings.dropdownParent === 'body') {
-                // Retain the event target for deterministic teardown.
-                this._dropdownScrollParent = popup;
-                // Capture nested scroll events that do not bubble to the window.
-                popup.addEventListener('scroll', this._handlePopupScroll, true);
-            }
-        }
-    }
-    /** Load the optional peer and enhance the native select. */
-    async _setup() {
-        // Resolve the optional Tom Select dependency.
-        const TomSelect = await loadPeer({
-            specifier: 'tom-select',
-            globalName: 'TomSelect',
-            feature: 'Select (Tom Select) enhancement',
-            cdnHint: '<script src="path/to/tom-select.complete.min.js"></script> (self-hosted - copy from node_modules/tom-select/dist/js/, or a CDN of your choice)'
-        }, () => import('tom-select'));
-        // Read the native field's enhancement flags.
-        const dataset = this.el.dataset;
-        // Merge authored settings over the shared defaults.
-        const settings = {
-            persist: false,
-            createOnBlur: true,
-            create: 'selectTag' in dataset,
-            plugins: {},
-            ...this.options.settings
-        };
-        // Enable the optional clear action.
-        if ('selectClear' in dataset) {
-            // Use the authored clear label when supplied.
-            settings.plugins.clear_button = { title: dataset.selectClear || 'Clear' };
-        }
-        // Enable editing and reordering for tag and multiple selectors.
-        if ('selectTag' in dataset || this.el.multiple) {
-            // Allow positioning the text cursor between selected items.
-            settings.plugins.caret_position = {};
-            // Allow reordering selected items.
-            settings.plugins.drag_drop = {};
-        }
-        // Preserve icon rendering for native icon selects.
-        if (this.el.classList.contains('icons')) {
-            // Render escaped option text and an optional icon.
-            const renderWithIcon = (data, escape) => {
-                // Prepare result.
-                let result = '';
-                // Escape the optional image source.
-                const icon = data.icon ? `<img src="${escape(String(data.icon))}" alt="" />` : '';
-                // Combine the icon with the escaped label.
-                result = `<div class="ts-option-content">${icon}<span>${escape(String(data.text ?? ''))}</span></div>`;
-                // Return result.
-                return result;
-            };
-            // Apply the same markup to choices and selected values.
-            settings.render = { ...settings.render, option: renderWithIcon, item: renderWithIcon };
-        }
-        // Read the optional remote source.
-        const remote = this.options.remote;
-        // Keep a pending local search from reopening the previous field after focus moves.
-        if (!remote && !settings.load && !this.el.multiple && ('selectOverflow' in dataset || 'selectCompact' in dataset)) {
-            // Filter immediately unless the caller chose a delay.
-            settings.refreshThrottle ??= 0;
-        }
-        // Configure remote choices when a source is provided.
-        if (remote) {
-            // Use the remote identifier field.
-            settings.valueField = remote.value;
-            // Apply an authored search field when present.
-            if (remote.search) {
-                // Search the configured remote property.
-                settings.searchField = [remote.search];
-            }
-            // Resolve template labels separately from plain property names.
-            if (remote.label && remote.label.includes('{{') && remote.label.includes('}}')) {
-                // Escape substituted remote values in the option template.
-                const renderTemplate = (data, escape) => `<div>${remote.label.replace(/\{\{(.*?)\}\}/g, (_m, key) => escape(String(data[key] ?? '')))}</div>`;
-                // Share the label template between choices and selected items.
-                settings.render = { option: renderTemplate, item: renderTemplate };
-            }
-            else {
-                // Use the configured label property directly.
-                settings.labelField = remote.label;
-            }
-            // Load choices through the optional remote endpoint.
-            settings.load = (query, callback) => {
-                // Read the remote response without changing the caller's source.
-                fetch(remote.url)
-                    .then(response => response.json())
-                    .then(value => {
-                    // Resolve the requested envelope or the conventional results property.
-                    const results = remote.dataKey
-                        ? remote.dataKey.split('.').reduce((acc, key) => acc && acc[key], value)
-                        : value?.results ?? value;
-                    // Supply only array responses to Tom Select.
-                    callback(Array.isArray(results) ? results : []);
-                })
-                    .catch(() => callback([]));
-            };
-        }
-        // Configure popup positioning before Tom Select mounts its dropdown.
-        this._setupPopupDropdown(settings);
-        // Enhance the native field using the resolved dropdown parent.
-        this.tomSelect = new TomSelect(this.el, settings);
-        // Preserve authored validation context on the control that receives focus.
-        for (const name of ['aria-invalid', 'aria-describedby', 'aria-errormessage']) {
-            // Read the native field's validation attribute.
-            const value = this.el.getAttribute(name);
-            // Copy only explicitly authored attributes.
-            if (value !== null) {
-                // Expose validation context on the focusable text control.
-                this.tomSelect.control_input.setAttribute(name, value);
-            }
-        }
-        // Watch the configured dependency after the widget is ready.
-        if (dataset.depends) {
-            // Locate the dependent field.
-            this._dependsOnEl = document.querySelector(dataset.depends);
-            // Reload choices when the dependent field changes.
-            this._dependsOnEl?.addEventListener('change', this._handleDependencyChange);
-        }
-    }
 }
 
 const _defaults$4 = {
@@ -21074,6 +22462,7 @@ function AutoInit(context = document.body, options) {
         MaskitoInput: context.querySelectorAll('input[data-maskito]:not([data-otp]):not(.no-autoinit)'),
         RichTextarea: context.querySelectorAll('textarea[data-editor="quill"]:not(.no-autoinit)'),
         CodeCard: context.querySelectorAll('.code-card:not(.no-autoinit)'),
+        IframePreview: context.querySelectorAll('.iframe-preview:not(.no-autoinit)'),
         Loading: context.querySelectorAll('.loading:not(.no-autoinit)'),
         Alert: context.querySelectorAll('.alert:not(.no-autoinit)'),
         Kanban: context.querySelectorAll('.kanban-board:not(.no-autoinit)'),
@@ -21122,6 +22511,14 @@ function AutoInit(context = document.body, options) {
     RichTextarea.init(registry.RichTextarea, options?.RichTextarea ?? {});
     // Initialize CodeCard components
     CodeCard.init(registry.CodeCard, options?.CodeCard ?? {});
+    // Keep an explicitly configured preview and its custom actions intact
+    registry.IframePreview.forEach((element) => {
+        // Enhance only previews without an active instance
+        if (!IframePreview.getInstance(element)) {
+            // Read the local template and any configured controls
+            IframePreview.init(element, options?.IframePreview ?? {});
+        }
+    });
     // Initialize Autocomplete components
     Autocomplete.init(registry.Autocomplete, options?.Autocomplete ?? {});
     // Initialize Loading components
@@ -21209,6 +22606,7 @@ exports.Chips = Chips;
 exports.CodeCard = CodeCard;
 exports.Collapsible = Collapsible;
 exports.ColorInput = ColorInput;
+exports.CookieConsent = CookieConsent;
 exports.CrazyButton = CrazyButton;
 exports.CrazyLoading = CrazyLoading;
 exports.Datepicker = Datepicker;
@@ -21219,6 +22617,7 @@ exports.FloatingActionButton = FloatingActionButton;
 exports.FormSelect = FormSelect;
 exports.Forms = Forms;
 exports.Gantt = Gantt;
+exports.IframePreview = IframePreview;
 exports.ImageViewer = ImageViewer;
 exports.Kanban = Kanban;
 exports.Kmcomponent = Kmcomponent;
@@ -21255,6 +22654,7 @@ exports.Toolbar = Toolbar;
 exports.Tooltip = Tooltip;
 exports.Waves = Waves;
 exports.chartPrintLayout = chartPrintLayout;
+exports.copyContent = copyContent;
 exports.enableCardHandles = enableCardHandles;
 exports.enableChartConnections = enableChartConnections;
 exports.enableChartGestures = enableChartGestures;

@@ -129,6 +129,37 @@
     }
   }
 
+  /// Freeze one tab at either edge of a horizontally scrolling strip.
+  /// Use the first item for the left edge and the last for the right edge.
+  > .tab.tab-freeze-left,
+  > .tab.tab-freeze-right {
+    position: sticky;
+    z-index: 1;
+    flex-shrink: 0;
+    max-width: 40%;
+    background-color: var(--tabs-frozen-surface, var(--md-sys-color-surface));
+
+    /// Keep long labels inside the available space.
+    > a {
+      white-space: nowrap;
+    }
+
+    /// Keep the native indicator above the active frozen surface only.
+    &:has(> a.active) ~ .indicator {
+      z-index: 2;
+    }
+  }
+
+  > .tab.tab-freeze-left {
+    left: 0;
+    box-shadow: 1px 0 var(--md-sys-color-outline-variant);
+  }
+
+  > .tab.tab-freeze-right {
+    right: 0;
+    box-shadow: -1px 0 var(--md-sys-color-outline-variant);
+  }
+
   .indicator {
     position: absolute;
     bottom: 0;

@@ -95,6 +95,86 @@ describe('TomSelectField popup menus', function(){
 
     });
 
+    // Exercise the same native notch over contrasting field and container surfaces.
+    it('opens a transparent notch for multi-select focus and selections', async function(){
+
+        // Start with an empty filter and a distinct background behind the floating label.
+        fixture.innerHTML = '<div class="input-field outlined" style="background:linear-gradient(red, blue)"><select multiple id="shows"><option value="one">One</option></select><label for="shows">Shows</label></div>';
+
+        // Initialize the component without adding any application classes.
+        field = M.TomSelectField.init(fixture.querySelector('select'));
+
+        // Wait for the enhanced control and the shared outline observer.
+        await field.ready;
+
+        // Locate the decorative border and its native cutout.
+        const outline = fixture.querySelector('fieldset.input-outline');
+
+        // Keep the decorative legend out of the accessibility tree.
+        expect(outline.getAttribute('aria-hidden')).toBe('true');
+
+        // Read the label used to size the cutout.
+        const legend = outline.querySelector('legend');
+
+        // Keep the border closed while the empty field is idle.
+        expect(legend.getBoundingClientRect().width).toBeLessThan(1);
+
+        // Shrink the host before the next resize observer callback.
+        fixture.style.width = '200px';
+
+        // Keep the decorative border inside the resized control immediately.
+        expect(outline.offsetWidth).toBeLessThanOrEqual(field.tomSelect.wrapper.offsetWidth);
+
+        // Focus the actual search input.
+        field.tomSelect.control_input.focus();
+
+        // Open the cutout without painting over the host surface.
+        expect(legend.getBoundingClientRect().width).toBeGreaterThan(10);
+
+        // Preserve the background visible above the control.
+        expect(getComputedStyle(fixture.querySelector('label')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+
+        // Draw the focus ring on the fieldset alone.
+        expect(getComputedStyle(outline).borderTopWidth).toBe('2px');
+
+        // Keep the control border from crossing the caption.
+        expect(getComputedStyle(field.tomSelect.control).borderTopColor).toBe('rgba(0, 0, 0, 0)');
+
+        // Avoid drawing a second border inside the cutout.
+        expect(getComputedStyle(field.tomSelect.control).boxShadow).toBe('none');
+
+        // Retain a selected value after focus leaves the field.
+        field.tomSelect.setValue(['one']);
+
+        // Restore the idle outline.
+        field.tomSelect.blur();
+
+        // Use the ordinary one-pixel border for a selected value.
+        expect(getComputedStyle(outline).borderTopWidth).toBe('1px');
+
+        // Keep the label floated while a chip is present.
+        expect(legend.getBoundingClientRect().width).toBeGreaterThan(10);
+
+        // Return to the empty state.
+        field.tomSelect.clear();
+
+        // Close the notch when the label returns inside the field.
+        expect(legend.getBoundingClientRect().width).toBeLessThan(1);
+
+        // Release the enhanced wrapper.
+        field.destroy();
+
+        // Leave no stale instance for the shared teardown.
+        field = undefined;
+
+        // Let the outline observer process the wrapper removal.
+        await Promise.resolve();
+
+        // Remove the decorative border with the enhanced control.
+        expect(fixture.querySelector('.input-outline')).toBeNull();
+
+    });
+
     // Exercise wrapped values through the real optional peer.
     it('keeps wrapped selection height stable while opening and searching', async function(){
 
@@ -124,6 +204,15 @@ describe('TomSelectField popup menus', function(){
 
         // Measure the settled label against the outline.
         const label = caption.getBoundingClientRect();
+
+        // Match the native gap to the selected single field's caption.
+        expect(fixture.querySelector('legend').textContent).toBe('Project');
+
+        // Keep the caption transparent when a long selection wraps.
+        expect(getComputedStyle(caption).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+
+        // Fit the fieldset around the full wrapped height.
+        expect(fixture.querySelector('.input-outline').offsetHeight).toBe(height + 8);
 
         // Place the label center on the upper edge.
         expect(Math.abs(label.top + label.height / 2 - control.getBoundingClientRect().top)).toBeLessThan(1);

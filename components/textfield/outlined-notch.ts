@@ -30,42 +30,99 @@ export function initOutlinedNotches() {
       const field = (record.target as HTMLElement).parentElement;
       if (field) position(field);
     }));
-    const sync = (field: HTMLElement) => {
-      const input = field.querySelector<HTMLElement>(':scope > input:not([type=checkbox]):not([type=radio]):not([type=hidden]), :scope > textarea');
+    // Synchronize one outline across native inputs and enhanced select lifecycles.
+    const sync = (field: HTMLElement): void => {
+
+      // Measure the visible wrapper for Tom Select and the input itself for native fields.
+      const input = field.querySelector<HTMLElement>(
+        ':scope > input:not([type=checkbox]):not([type=radio]):not([type=hidden]), :scope > textarea, :scope > select.tomselected + .ts-wrapper'
+      );
+
+      // Keep the original label accessible to the control.
       const label = input?.nextElementSibling;
-      const old = entries.get(field);
-      if (!field.isConnected || !field.matches(selector) || !input || label?.tagName !== 'LABEL') {
-        if (old) {
-          resize.unobserve(old.input);
-          old.outline.remove();
-          entries.delete(field);
-          field.classList.remove('has-outlined-notch');
-        }
-        return;
-      }
-      if (old && old.input !== input) {
-        resize.unobserve(old.input);
-        old.outline.remove();
-        entries.delete(field);
-      }
+
+      // Restrict outlines to connected controls with an adjacent label.
+      const active = field.isConnected && field.matches(selector) && label?.tagName === 'LABEL';
+
+      // Reuse the outline while the same control remains mounted.
       let entry = entries.get(field);
-      if (!entry) {
-        const outline = document.createElement('fieldset');
-        outline.className = 'input-outline';
-        outline.setAttribute('aria-hidden', 'true');
-        const legend = document.createElement('legend');
-        legend.appendChild(document.createElement('span'));
-        outline.appendChild(legend);
-        entry = { input, outline };
-        entries.set(field, entry);
-        field.appendChild(outline);
-        field.classList.add('has-outlined-notch');
-        resize.observe(input);
+
+      // Release a removed or replaced control before observing its replacement.
+      if (entry && (!active || entry.input !== input)) {
+
+        // Stop measuring the previous control.
+        resize.unobserve(entry.input);
+
+        // Remove the previous legend and border.
+        entry.outline.remove();
+
+        // Release the cached control.
+        entries.delete(field);
+
+        // Restore the default border until the next outline is mounted.
+        field.classList.remove('has-outlined-notch');
+
+        // Allow a replacement control to create its own outline.
+        entry = undefined;
+
       }
-      const text = entry.outline.querySelector('span');
-      if (text.textContent !== label.textContent) text.textContent = label.textContent;
-      position(field);
+
+      // Synchronize the current control only while its label is available.
+      if (active) {
+
+        // Create the decorative border once per mounted control.
+        if (!entry) {
+
+          // Use the browser's native fieldset cutout.
+          const outline = document.createElement('fieldset');
+
+          // Apply the shared outline styles.
+          outline.className = 'input-outline';
+
+          // Keep the duplicate text out of the accessibility tree.
+          outline.setAttribute('aria-hidden', 'true');
+
+          // Size the cutout from the visible caption.
+          const legend = document.createElement('legend');
+
+          // Reserve the padding around the caption.
+          legend.appendChild(document.createElement('span'));
+
+          // Attach the legend to its fieldset.
+          outline.appendChild(legend);
+
+          // Associate the decorative outline with its visible control.
+          entry = { input, outline };
+
+          // Retain the association across label and class changes.
+          entries.set(field, entry);
+
+          // Preserve the adjacency of the control and its label.
+          field.appendChild(outline);
+
+          // Suppress the control's original border.
+          field.classList.add('has-outlined-notch');
+
+          // Follow changes in width and wrapped selection height.
+          resize.observe(input);
+
+        }
+
+        // Read the existing legend caption.
+        const text = entry.outline.querySelector('span');
+
+        // Ignore unrelated mutations inside the control.
+        if (text.textContent !== label.textContent)
+          // Mirror only plain text into the hidden legend.
+          text.textContent = label.textContent;
+
+        // Position the outline using the current control bounds.
+        position(field);
+
+      }
+
     };
+
     document.querySelectorAll<HTMLElement>(selector).forEach(sync);
     const observer = new MutationObserver(records => {
       const fields = new Set<HTMLElement>();

@@ -29,15 +29,20 @@ export class AirDatepickerField extends Component<AirDatepickerFieldOptions> {
   ready: Promise<void>;
   private _triggers: HTMLElement[];
   private _handleOutsideClick = (e: MouseEvent) => {
-    const calendarEl = document.querySelector('.air-datepicker');
-    const clickedTrigger = this._triggers.some(trigger => trigger.contains(e.target as Node));
-    if (
-      calendarEl instanceof HTMLElement &&
-      !calendarEl.contains(e.target as Node) &&
-      !this.el.contains(e.target as Node) &&
-      !clickedTrigger
-    ) {
-      this.picker?.hide();
+    // Check only the calendar that owns this field
+    if (this.picker?.visible) {
+      // Changing months can replace the clicked cell before the event reaches the document
+      const path = e.composedPath();
+
+      // Keep clicks on the calendar, field and its triggers inside the picker
+      if (
+        !path.includes(this.picker.$datepicker) &&
+        !path.includes(this.el) &&
+        !this._triggers.some(trigger => path.includes(trigger))
+      ) {
+        // Dismiss the calendar on an outside click
+        this.picker.hide();
+      }
     }
   };
 

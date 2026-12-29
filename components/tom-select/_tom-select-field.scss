@@ -180,6 +180,11 @@
 /// Anchor the outline to the parent in grid layouts and ordinary block flow.
 .input-field.outlined > select.tomselected + .ts-wrapper {
   margin-top: 0;
+
+  /// Keep the previous width inside the field until ResizeObserver updates the outline.
+  & ~ .input-outline {
+    max-width: 100%;
+  }
 }
 .input-field.outlined > .ts-wrapper.single > .ts-control,
 .input-field.outlined > .ts-wrapper.multi > .ts-control {
@@ -203,8 +208,18 @@
   left: 12px !important;
   padding: 0 4px !important;
   line-height: 16px !important;
-  background: var(--md-sys-color-surface);
   transform: scale(0.75) !important;
+
+  /// Open the legend in exactly the same states as the floating label.
+  & ~ .input-outline > legend {
+    max-width: 100%;
+  }
+}
+
+/// Let the fieldset draw the border without shifting the control or its caret.
+.input-field.outlined.has-outlined-notch > select.tomselected + .ts-wrapper > .ts-control {
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 
 div.suffix.suffix-tomselect {

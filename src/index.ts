@@ -5,6 +5,12 @@ export type { NavbarAutoHideOptions } from '../components/appbar/navbar-auto-hid
 import { OtpInput, type OtpInputOptions } from '../components/otp-input/otp-input';
 import { MaskitoInput, type MaskitoInputOptions } from '../components/maskito-input/maskito-input';
 import { RichTextarea, type RichTextareaOptions } from '../components/rich-textarea/rich-textarea';
+import { IframePreview, type IframePreviewOptions } from '../components/iframe-preview/iframe-preview';
+export type {
+  IframePreviewAction,
+  IframePreviewButton,
+  IframePreviewOptions
+} from '../components/iframe-preview/iframe-preview';
 import { CodeCard, type CodeCardOptions } from '../components/code-card/code-card';
 export type { CodeCardOptions } from '../components/code-card/code-card';
 /* eslint-disable @typescript-eslint/no-unused-vars */
@@ -16,6 +22,17 @@ export type {
   ImageViewerItem,
   ImageViewerOptions
 } from '../components/image-viewer/image-viewer';
+export { CookieConsent } from '../components/cookie-consent/cookie-consent';
+export type {
+  CookieCategory,
+  CookieCloseReason,
+  CookieConsentStorage,
+  CookieFallbackReason,
+  CookieTranslation,
+  CookieConsentLabels,
+  CookieConsentOptions,
+  CookiePreferences
+} from '../components/cookie-consent/cookie-consent';
 import { Loading, LoadingOptions } from '../components/loading/loading';
 import { Alert, AlertOptions } from '../components/alert/alert';
 import { Gantt, GanttOptions } from '../components/gantt/gantt';
@@ -29,6 +46,7 @@ import { Collapsible, CollapsibleOptions } from '../components/collapsible/colla
 import { Datepicker, DatepickerOptions } from '../components/datepicker/datepicker';
 import { Dropdown, DropdownOptions } from '../components/dropdown/dropdown';
 import { Forms } from '../components/textfield/forms';
+export { copyContent, type CopyFormat } from '../components/textfield/input-copy';
 import { Materialbox, MaterialboxOptions } from '../components/dialog/materialbox';
 import { Modal, ModalOptions } from '../components/dialog/modal';
 import { FormSelect, FormSelectOptions } from '../components/textfield/select';
@@ -71,6 +89,7 @@ export {
   MaskitoInput,
   RichTextarea,
   CodeCard,
+  IframePreview,
   Popup,
   Loading,
   Alert,
@@ -129,6 +148,7 @@ export interface AutoInitOptions {
   MaskitoInput?: Partial<MaskitoInputOptions>;
   RichTextarea?: Partial<RichTextareaOptions>;
   CodeCard?: Partial<CodeCardOptions>;
+  IframePreview?: Partial<IframePreviewOptions>;
   Loading?: Partial<LoadingOptions>;
   Alert?: Partial<AlertOptions>;
   Kanban?: Partial<KanbanOptions>;
@@ -176,6 +196,7 @@ export function AutoInit(context: HTMLElement = document.body, options?: Partial
     MaskitoInput: context.querySelectorAll('input[data-maskito]:not([data-otp]):not(.no-autoinit)'),
     RichTextarea: context.querySelectorAll('textarea[data-editor="quill"]:not(.no-autoinit)'),
     CodeCard: context.querySelectorAll('.code-card:not(.no-autoinit)'),
+    IframePreview: context.querySelectorAll('.iframe-preview:not(.no-autoinit)'),
     Loading: context.querySelectorAll('.loading:not(.no-autoinit)'),
     Alert: context.querySelectorAll('.alert:not(.no-autoinit)'),
     Kanban: context.querySelectorAll('.kanban-board:not(.no-autoinit)'),
@@ -230,6 +251,15 @@ export function AutoInit(context: HTMLElement = document.body, options?: Partial
 
   // Initialize CodeCard components
   CodeCard.init(registry.CodeCard, options?.CodeCard ?? {});
+
+  // Keep an explicitly configured preview and its custom actions intact
+  registry.IframePreview.forEach((element: HTMLElement) => {
+    // Enhance only previews without an active instance
+    if (!IframePreview.getInstance(element)) {
+      // Read the local template and any configured controls
+      IframePreview.init(element, options?.IframePreview ?? {});
+    }
+  });
 
   // Initialize Autocomplete components
   Autocomplete.init(registry.Autocomplete, options?.Autocomplete ?? {});

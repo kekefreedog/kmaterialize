@@ -1,0 +1,195 @@
+/// Cookie consent
+///
+/// Native dialog with independent switches for optional purposes.
+/// @package kmaterialize
+/// @author kekefreedog <kevin.zarshenas@gmail.com>
+/// @copyright 2026 Kévin Zarshenas
+
+dialog.modal.cookie-consent {
+  --cookie-gap: clamp(16px, 4vw, 24px);
+  --modal-background-color: color-mix(in srgb, var(--md-sys-color-surface), var(--md-sys-color-primary) 5%);
+  box-sizing: border-box;
+  width: min(31rem, 100% - 24px);
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: var(--cookie-gap);
+  color: var(--md-sys-color-on-surface);
+  background: var(--modal-background-color);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.45;
+  text-align: start;
+
+  &::backdrop {
+    background: color-mix(in srgb, var(--md-sys-color-scrim, black) 42%, transparent);
+  }
+
+  /// Keep the native dialog scrollable as one unit on short screens
+  &[open] {
+    display: block;
+  }
+
+  .cookie-consent-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font: inherit;
+    font-size: clamp(1.25rem, 5vw, 1.5rem);
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  /// Draw the cookie without requiring an icon font or a network request
+  h2::before {
+    content: "";
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    color: var(--md-sys-color-primary);
+    background:
+      radial-gradient(circle at 30% 32%, currentColor 2px, transparent 2.5px),
+      radial-gradient(circle at 67% 63%, currentColor 2px, transparent 2.5px),
+      radial-gradient(circle at 35% 78%, currentColor 1.5px, transparent 2px),
+      var(--md-sys-color-primary-container);
+    mask: radial-gradient(circle at 88% 9%, transparent 8px, black 8.5px);
+  }
+
+  .cookie-consent-close {
+    --button-height: 44px;
+    margin-inline-end: -8px;
+    font-size: 1.6rem;
+  }
+
+  /// Keep Tom Select inside the dialog's top layer and match its floating label
+  .cookie-consent-language {
+    margin-block: 16px;
+
+    > .ts-wrapper + label {
+      background: var(--modal-background-color);
+    }
+
+    .ts-control .item {
+      max-width: calc(100% - 48px);
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .ts-dropdown-content {
+      max-height: min(220px, 42vh);
+      overscroll-behavior: contain;
+    }
+
+    /// Keep a labelled native control while Tom Select loads or is unavailable
+    > select:not(.ts-hidden-accessible) {
+      height: 56px;
+      padding-inline: 12px;
+      border-color: var(--md-sys-color-outline);
+      background: transparent;
+      color: inherit;
+      font-size: 16px;
+
+      & + label {
+        top: -8px;
+        left: 12px;
+        padding-inline: 4px;
+        background: var(--modal-background-color);
+        font-size: 12px;
+        line-height: 16px;
+      }
+    }
+  }
+
+  .cookie-consent-description,
+  .cookie-consent-policy {
+    font-size: 0.9375rem;
+  }
+
+  .cookie-consent-description {
+    margin: 8px 0 0;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  .cookie-consent-policy {
+    display: inline-block;
+    margin-top: 6px;
+    color: var(--md-sys-color-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /// Group the list, inset dividers and switch controls on one Material surface
+  .cookie-consent-purposes {
+    margin-block: 20px;
+    padding: 0;
+    border-radius: 18px;
+    overflow: hidden;
+
+    .divider-line {
+      --divider-spacing: 0px;
+    }
+
+    .cookie-consent-status {
+      --font-size: 0.875rem;
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+      min-height: 32px;
+      height: auto;
+      white-space: normal;
+    }
+
+    .cookie-consent-row {
+      gap: clamp(10px, 3vw, 16px);
+
+      .list-headline {
+        font-weight: 500;
+      }
+    }
+
+    input[type="checkbox"] {
+      position: absolute;
+    }
+
+    .lever {
+      flex: none;
+      margin: 0;
+    }
+  }
+
+  /// Give both global actions equal space even with translated labels
+  .cookie-consent-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+
+    .btn {
+      --button-height: 44px;
+      --button-padding: 12px;
+      height: auto;
+      padding-block: 10px;
+      white-space: normal;
+    }
+
+    .outlined {
+      grid-column: 1 / -1;
+    }
+  }
+
+  :is(button, a, select):focus-visible,
+  input:focus-visible + .lever {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 3px;
+  }
+}
