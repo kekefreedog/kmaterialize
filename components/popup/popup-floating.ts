@@ -216,7 +216,19 @@ export function bindFloatingPopup(
   window.addEventListener('resize', render, { signal });
 
   // Bind cancellation to this popup alone
-  options.signal?.addEventListener('abort', () => close.click(), { once: true, signal });
+  options.signal?.addEventListener('abort', () => {
+    // SweetAlert locates its active host in the document even during page disposal
+    if (!host.isConnected && !document.querySelector('.swal2-container')) {
+      // Restore only the retired container for the synchronous close
+      document.body.append(host);
+    }
+
+    // Leave any replacement dialog alone
+    if (host.isConnected) {
+      // Let the peer remove its body classes and resolve the popup promise
+      close.click();
+    }
+  }, { once: true, signal });
 
   // Position the card before its first paint
   render();

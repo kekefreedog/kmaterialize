@@ -25,7 +25,10 @@ describe('Popup', function () {
   });
 
   afterEach(async function () {
-    await M.Popup.close();
+    // Wait for the peer to release every control before the fixture disappears.
+    await closeTestPopup();
+
+    // Remove the original trigger.
     trigger.remove();
   });
 
@@ -74,6 +77,57 @@ describe('Popup', function () {
 
     // Release the panel
     target.remove();
+  });
+
+  // A page may be removed from the DOM before its disposal handler runs.
+  it('releases document state when the floating target is removed before abort', async function () {
+    // Create an independently mounted page.
+    const target = document.createElement('section');
+
+    // Keep an interactive element to verify its original position.
+    const content = document.createElement('button');
+
+    // Place the live content inside the page before opening.
+    target.append(content);
+
+    // Mount the page for the first paint.
+    document.body.append(target);
+
+    // Give the page its own lifetime.
+    const page = new AbortController();
+
+    // Wait for the shared controls to mount.
+    const opened = Promise.withResolvers();
+
+    // Launch a card within the page.
+    const result = M.Popup.floating({
+      title: 'Reference',
+      target,
+      content,
+      signal: page.signal,
+      onOpen: opened.resolve
+    });
+
+    // Ensure the popup is active before removing the page.
+    await opened.promise;
+
+    // Simulate a route replacement followed by its cleanup.
+    target.remove();
+
+    // Dispose the retired page.
+    page.abort();
+
+    // Require the popup promise to settle.
+    await result;
+
+    // Restore the live content inside the retired page.
+    expect(content.parentElement === target).toBeTrue();
+
+    // Leave the document available for the next page.
+    expect(document.body.classList.contains('swal2-shown')).toBeFalse();
+
+    // Avoid leaving a floating container at the document root.
+    expect(document.querySelector('.popup-floating')).toBeNull();
   });
 
   // Keep the non-modal surface usable with tall content and keyboard controls

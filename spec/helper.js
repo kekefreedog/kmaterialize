@@ -336,3 +336,33 @@ beforeEach(() => {
     el.dispatchEvent(ev);
   };
 });
+
+/** Wait for SweetAlert to remove the animated container before releasing its stylesheet. */
+async function closeTestPopup() {
+  // Start closing any popup left by the current spec.
+  await M.Popup.close();
+
+  // Keep the peer stylesheet active until the last closing animation finishes.
+  const container = document.querySelector('.swal2-container');
+
+  // Skip the observer when the peer has already removed the container.
+  if (container) {
+    // Resolve only once the next spec can safely query the document.
+    await new Promise(resolve => {
+      // Watch the container's removal without assuming an animation duration.
+      const observer = new MutationObserver(() => {
+        // Ignore updates to other children of the same host.
+        if (!container.isConnected) {
+          // Stop watching after the animated element leaves the page.
+          observer.disconnect();
+
+          // Allow the suite to release the peer stylesheet.
+          resolve();
+        }
+      });
+
+      // The peer removes its container directly from the target.
+      observer.observe(container.parentElement, { childList: true });
+    });
+  }
+}

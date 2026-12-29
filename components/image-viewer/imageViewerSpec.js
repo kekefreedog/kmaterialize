@@ -40,8 +40,8 @@ describe('ImageViewer', () => {
     })));
   });
 
-  // Release the viewer after a failed expectation
-  afterEach(async () => M.Popup.close());
+  // Remove the animated viewer before another suite can find its toolbar or select.
+  afterEach(closeTestPopup);
 
   // Remove test-only resources
   afterAll(() => {

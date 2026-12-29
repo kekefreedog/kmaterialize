@@ -88,7 +88,11 @@ describe('PasswordInput', function() {
         instance = M.PasswordInput.init(input);
         button.click();
         expect(input.type).toBe('text');
+        // Restore the original button, including its default form submission behavior.
         instance.destroy();
+        // Keep the post-destroy click from navigating away from the test runner.
+        fixture.addEventListener('submit', event => event.preventDefault(), { once: true });
+        // Exercise the released button without skipping its normal click handlers.
         button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
         expect(input.type).toBe('text');
         expect(M.PasswordInput.getInstance(input)).toBeUndefined();
